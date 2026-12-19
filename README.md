@@ -171,3 +171,5 @@ Test suites cover:
 - `tests/test_copilot.py`: Grounded citations, stripped hallucinated INC IDs, out-of-scope rejection without Hindsight recall, and general-knowledge labeling.
 - `tests/test_importers.py`: Honest `data_origin` and `verification_status` enforcement for Rootly/OpenSRE/Logchain/Awesome importers.
 - `tests/test_api_end_to_end.py`: Idempotent seeding, demo reset, org tenant isolation, Band delete-test 503 honesty, advisory deployment risk, postmortems, and analytics.
+# opsRecall
+OpsRecall is a self-learning AI Incident Commander powered by Band AI (5 agents) and Hindsight memory. It checks live logs and alert webhooks against past outages, flags failed fixes and log contradictions, and retains confirmed fixes into team memory.
