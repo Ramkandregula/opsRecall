@@ -1,0 +1,6 @@
+2026-12-16T11:12:04Z INFO  payment-gateway: Ingress health check probing upstream processor
+2026-12-16T11:12:10Z ERROR payment-gateway: dial tcp 10.42.8.19:8443: connect: no route to host
+2026-12-16T11:12:12Z ERROR payment-gateway: DNS resolution failed for upstream ledger.internal (NXDOMAIN)
+2026-12-16T11:12:15Z ERROR payment-gateway: upstream connect error or disconnect/reset before headers (ETIMEDOUT)
+2026-12-16T11:12:18Z ERROR payment-gateway: HTTP 503 Service Unavailable returned to client /v1/charges
+2026-12-16T11:12:24Z ERROR payment-gateway: HTTP 503 Service Unavailable returned to client /v1/authorize

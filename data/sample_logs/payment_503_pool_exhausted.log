@@ -1,0 +1,7 @@
+2026-12-16T09:58:12Z INFO  payment-api: Deployed config revision v2.4.1 (pgbouncer pool_size=8)
+2026-12-16T10:00:01Z WARN  payment-api: Checkout latency exceeded 2500ms
+2026-12-16T10:00:14Z ERROR payment-api: Connection pool exhausted - timeout waiting for connection from pool
+2026-12-16T10:00:15Z ERROR payment-api: Database connection timeout after 3000ms (active=8/8, waiting=44)
+2026-12-16T10:00:18Z ERROR payment-gateway: HTTP 503 Service Unavailable returned to client /v1/charges
+2026-12-16T10:00:22Z ERROR payment-api: Connection pool exhausted - remaining connection slots are reserved
+2026-12-16T10:00:29Z ERROR payment-gateway: HTTP 503 Service Unavailable returned to client /v1/refunds

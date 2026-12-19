@@ -1,0 +1,88 @@
+[
+  {
+    "severity": "medium",
+    "status": "active",
+    "occurred_at": "2026-01-15T10:00:00Z",
+    "resolved_at": null,
+    "error_messages": [
+      "[Wed Jan 29 00:36:30 2024] [authz_core:error] [pid 3631249] [client 128.199.182.55:48804] AH01630: client denied by server configuration: /var/www/rootly.com/server-status",
+      "[Wed Jan 29 02:43:10 2024] [authz_core:error] [pid 3632037] [client 64.23.218.208:60720] AH01630: client denied by server configuration: /var/www/rootly.com/server-status",
+      "[Tue Jan 28 01:30:41 2024] [ssl:error] [pid 3614263] [client 167.94.138.188:44188] AH02032: Hostname www.sylvainkalache.com provided via SNI and hostname 15.235.49.49 provided via HTTP have no compatible SSL setup",
+      "[Tue Jan 28 03:16:50 2024] [core:error] [pid 3614152] [client 42.52.32.221:20928] AH10244: invalid URI path (/cgi-bin/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/bin/sh)",
+      "[Tue Jan 28 03:16:57 2024] [core:error] [pid 3614151] [client 42.52.32.221:21624] AH10244: invalid URI path (/cgi-bin/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/bin/sh)",
+      "[Tue Jan 28 03:39:58 2024] [core:error] [pid 3614262] [client 78.153.140.224:60466] AH10244: invalid URI path (/../.env)"
+    ],
+    "log_evidence": "[Wed Jan 29 00:00:02 2024] [mpm_prefork:notice] [pid 2898323] AH00163: Apache/2.4.52 (Ubuntu) OpenSSL/3.0.2 configured -- resuming normal operations\n[Wed Jan 29 00:00:02 2024] [core:notice] [pid 2898323] AH00094: Command line: '/usr/sbin/apache2'\n[Wed Jan 29 00:36:30 2024] [authz_core:error] [pid 3631249] [client 128.199.182.55:48804] AH01630: client denied by server configuration: /var/www/rootly.com/server-status\n[Wed Jan 29 02:43:10 2024] [authz_core:error] [pid 3632037] [client 64.23.218.208:60720] AH01630: client denied by server configuration: /var/www/rootly.com/server-status\n[Tue Jan 28 00:00:00 2024] [mpm_prefork:notice] [pid 2898323] AH00163: Apache/2.4.52 (Ubuntu) OpenSSL/3.0.2 configured -- resuming normal operations\n[Tue Jan 28 00:00:00 2024] [core:notice] [pid 2898323] AH00094: Command line: '/usr/sbin/apache2'\n[Tue Jan 28 01:30:41 2024] [ssl:error] [pid 3614263] [client 167.94.138.188:44188] AH02032: Hostname www.sylvainkalache.com provided via SNI and hostname 15.235.49.49 provided via HTTP have no compatible SSL setup\n[Tue Jan 28 03:16:50 2024] [core:error] [pid 3614152] [client 42.52.32.221:20928] AH10244: invalid URI path (/cgi-bin/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/bin/sh)\n[Tue Jan 28 03:16:57 2024] [core:error] [pid 3614151] [client 42.52.32.221:21624] AH10244: invalid URI path (/cgi-bin/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/bin/sh)\n[Tue Jan 28 03:39:58 2024] [core:error] [pid 3614262] [client 78.153.140.224:60466] AH10244: invalid URI path (/../.env)\n[Tue Jan 28 09:21:19 2024] [core:error] [pid 3614202] [client 115.236.79.230:36324] AH10244: invalid URI path (/cgi-bin/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/bin/sh)\n[Tue Jan 28 09:21:22 2024] [core:error] [pid 3618871] [client 115.236.79.230:51478] AH10244: invalid URI path (/cgi-bin/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/bin/sh)\n[Tue Jan 28 10:14:24 2024] [authz_core:error] [pid 3623863] [client 162.158.49.6:54508] AH01630: client denied by server configuration: /var/www/rootly.com/wp-content/uploads/wpcf7_uploads/\n[Tue Jan 28 11:24:08 2024] [authz_core:error] [pid 3624704] [client 209.38.208.202:40752] AH01630: client denied by server configuration: /var/www/rootly.com/server-status\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 494\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 495\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 496\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 497\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 498\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 499\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 494\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 495\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 496\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 497\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 498",
+    "deployment_changes": [],
+    "root_cause": null,
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": null,
+    "engineer_feedback": null,
+    "outcome": "unknown",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "apache_logs",
+      "http_errors",
+      "log_only"
+    ],
+    "aliases": [
+      "apache",
+      "httpd",
+      "web proxy",
+      "edge http"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "LOG-001",
+    "title": "Apache HTTP Server error burst observed in production logs",
+    "description": "Real Apache HTTP server error log excerpt imported from Rootly AI Labs logs-dataset. Logs capture runtime errors and worker/client failures; root cause is not established from logs alone.",
+    "service": "Apache Web Server",
+    "data_origin": "real_public",
+    "verification_status": "log_only_unverified_cause",
+    "source_url": "https://github.com/Rootly-AI-Labs/logs-dataset/blob/main/apache/apache_error.log"
+  },
+  {
+    "severity": "medium",
+    "status": "active",
+    "occurred_at": "2026-01-15T10:00:00Z",
+    "resolved_at": null,
+    "error_messages": [
+      "Jan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Invalid user sammy from 35.246.248.48 port 47192",
+      "Jan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Disconnected from invalid user sammy 35.246.248.48 port 47192 [preauth]",
+      "Jan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Invalid user alex from 189.50.142.78 port 53091",
+      "Jan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Disconnected from invalid user alex 189.50.142.78 port 53091 [preauth]",
+      "Jan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Invalid user git from 105.226.1.200 port 59916",
+      "Jan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Disconnected from invalid user git 105.226.1.200 port 59916 [preauth]"
+    ],
+    "log_evidence": "Jan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Invalid user sammy from 35.246.248.48 port 47192\nJan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Received disconnect from 35.246.248.48 port 47192:11: Bye Bye [preauth]\nJan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Disconnected from invalid user sammy 35.246.248.48 port 47192 [preauth]\nJan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Invalid user alex from 189.50.142.78 port 53091\nJan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Received disconnect from 189.50.142.78 port 53091:11: Bye Bye [preauth]\nJan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Disconnected from invalid user alex 189.50.142.78 port 53091 [preauth]\nJan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Invalid user git from 105.226.1.200 port 59916\nJan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Received disconnect from 105.226.1.200 port 59916:11: Bye Bye [preauth]\nJan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Disconnected from invalid user git 105.226.1.200 port 59916 [preauth]\nJan 26 00:00:57 d2-4-bhs5 sshd[3578063]: Invalid user git from 161.35.223.68 port 57118\nJan 26 00:00:57 d2-4-bhs5 sshd[3578063]: Received disconnect from 161.35.223.68 port 57118:11: Bye Bye [preauth]\nJan 26 00:00:57 d2-4-bhs5 sshd[3578063]: Disconnected from invalid user git 161.35.223.68 port 57118 [preauth]\nJan 26 00:01:13 d2-4-bhs5 sshd[3578073]: Invalid user test from 175.97.136.186 port 35304\nJan 26 00:01:13 d2-4-bhs5 sshd[3578073]: Received disconnect from 175.97.136.186 port 35304:11: Bye Bye [preauth]\nJan 26 00:01:13 d2-4-bhs5 sshd[3578073]: Disconnected from invalid user test 175.97.136.186 port 35304 [preauth]\nJan 26 00:01:19 d2-4-bhs5 sshd[3578075]: Invalid user dev from 35.246.248.48 port 45772\nJan 26 00:01:19 d2-4-bhs5 sshd[3578075]: Received disconnect from 35.246.248.48 port 45772:11: Bye Bye [preauth]\nJan 26 00:01:19 d2-4-bhs5 sshd[3578075]: Disconnected from invalid user dev 35.246.248.48 port 45772 [preauth]\nJan 26 00:02:03 d2-4-bhs5 sshd[3578077]: Invalid user hysteria from 161.35.223.68 port 53724\nJan 26 00:02:03 d2-4-bhs5 sshd[3578077]: Received disconnect from 161.35.223.68 port 53724:11: Bye Bye [preauth]\nJan 26 00:02:03 d2-4-bhs5 sshd[3578077]: Disconnected from invalid user hysteria 161.35.223.68 port 53724 [preauth]\nJan 26 00:02:33 d2-4-bhs5 sshd[3578082]: Invalid user deploy from 35.246.248.48 port 44350\nJan 26 00:02:33 d2-4-bhs5 sshd[3578082]: Received disconnect from 35.246.248.48 port 44350:11: Bye Bye [preauth]\nJan 26 00:02:33 d2-4-bhs5 sshd[3578082]: Disconnected from invalid user deploy 35.246.248.48 port 44350 [preauth]\nJan 26 00:02:38 d2-4-bhs5 sshd[3578084]: Invalid user deploy from 105.226.1.200 port 35132",
+    "deployment_changes": [],
+    "root_cause": null,
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": null,
+    "engineer_feedback": null,
+    "outcome": "unknown",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "openssh_logs",
+      "auth_failures",
+      "log_only"
+    ],
+    "aliases": [
+      "sshd",
+      "ssh",
+      "bastion",
+      "authentication"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "LOG-002",
+    "title": "OpenSSH authentication failures and invalid-user brute probes",
+    "description": "Real OpenSSH daemon authentication and connection error log excerpt imported from Rootly AI Labs logs-dataset. Root cause requires host/network investigation and is not inferred solely from log lines.",
+    "service": "OpenSSH Bastion",
+    "data_origin": "real_public",
+    "verification_status": "log_only_unverified_cause",
+    "source_url": "https://github.com/Rootly-AI-Labs/logs-dataset/blob/main/openssh/openssh.log"
+  }
+]

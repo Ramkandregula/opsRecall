@@ -1,0 +1,656 @@
+[
+  {
+    "incident_code": "INC-001",
+    "title": "Payment API returning HTTP 503 after config deployment",
+    "description": "Payment API /v1/charges and /v1/refunds endpoints returned HTTP 503 Service Unavailable immediately following a configuration push. Latency spiked and upstream requests timed out waiting for database connections.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "Payment API",
+    "aliases": ["Payment Gateway", "payments", "checkout-api", "billing-api"],
+    "occurred_at": "2026-09-10T14:20:00Z",
+    "resolved_at": "2026-09-10T15:05:00Z",
+    "error_messages": [
+      "ERROR: Connection pool exhausted - timeout waiting for connection from pool",
+      "ERROR: Database connection timeout after 3000ms",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-09-10T14:20:10Z ERROR payment-api: Connection pool exhausted (active=8/8, waiting=52)\n2026-09-10T14:20:14Z ERROR payment-api: Database connection timeout after 3000ms\n2026-09-10T14:20:19Z ERROR payment-gateway: HTTP 503 Service Unavailable /v1/charges",
+    "deployment_changes": ["Updated pgbouncer pool_size from 40 to 8 in payment-api v2.1.0"],
+    "root_cause": "Database connection pool exhaustion caused by an accidental reduction of pgbouncer pool_size in deployment configuration.",
+    "investigation_steps": [
+      "Checked Payment API HTTP 503 error rate spikes",
+      "Restarted payment-api pods (ineffective)",
+      "Inspected pgbouncer active vs waiting connections and recent config diff",
+      "Restored pool_size=40 and verified connection wait queue cleared"
+    ],
+    "failed_fixes": [
+      "Restarting the payment-api pods alone did not resolve the 503 outage; pools re-saturated within 30 seconds"
+    ],
+    "successful_resolution": "Restored previous connection pool settings (pool_size=40, max_overflow=20) and verified DB max_connections.",
+    "engineer_feedback": "Never restart payment pods before checking DB connection pool wait metrics when a config deploy precedes 503s.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-004", "INC-011"],
+    "pattern_tags": ["connection_pool", "http_503", "config_regression", "payment"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-002",
+    "title": "Authentication service token verification failures (HTTP 401)",
+    "description": "Users were abruptly logged out and login/refresh calls returned HTTP 401 Unauthorized across web and mobile clients after scheduled auth service key rotation.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "Authentication",
+    "aliases": ["auth service", "identity", "login", "oauth", "token service"],
+    "occurred_at": "2026-09-14T09:10:00Z",
+    "resolved_at": "2026-09-14T09:45:00Z",
+    "error_messages": [
+      "ERROR: JWT validation failed: invalid signature",
+      "HTTP 401 Unauthorized on /oauth/token/verify"
+    ],
+    "log_evidence": "2026-09-14T09:10:05Z ERROR auth-service: JWT validation failed: invalid signature for kid=2026-09-b\n2026-09-14T09:10:12Z ERROR api-gateway: HTTP 401 Unauthorized",
+    "deployment_changes": ["Rotated JWKS signing key config in auth-service"],
+    "root_cause": "Signing key configuration mismatch between token issuer and API gateway JWKS verifier cache.",
+    "investigation_steps": [
+      "Cleared Redis session cache (did not fix)",
+      "Inspected JWT kid header against published JWKS endpoint",
+      "Corrected signing key configuration and republished active public key"
+    ],
+    "failed_fixes": [
+      "Clearing Redis session cache did not fix token signature verification failures"
+    ],
+    "successful_resolution": "Corrected signing key configuration in auth-service and aligned JWKS key ID across gateway nodes.",
+    "engineer_feedback": "Always keep previous public key in JWKS for 24h overlap window during key rotation.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-009"],
+    "pattern_tags": ["auth_failure", "jwt_signing_key", "config_regression"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-003",
+    "title": "Database high query latency and lock timeouts on orders_ledger",
+    "description": "Primary PostgreSQL database p99 latency climbed above 12s, triggering downstream HTTP 504 timeouts on order history and checkout reconciliation.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Database",
+    "aliases": ["postgres", "postgresql", "primary db", "orders-db", "rds"],
+    "occurred_at": "2026-09-18T16:30:00Z",
+    "resolved_at": "2026-09-18T17:40:00Z",
+    "error_messages": [
+      "ERROR: Deadlock detected while waiting for ShareLock",
+      "ERROR: statement timeout exceeded (14200ms)",
+      "HTTP 504 Gateway Timeout"
+    ],
+    "log_evidence": "2026-09-18T16:30:10Z WARN orders-db: slow query 14200ms sequential scan on orders_ledger\n2026-09-18T16:30:22Z ERROR orders-db: lock wait timeout exceeded",
+    "deployment_changes": ["Deployed analytics reconciliation batch query in reporting-v1.8"],
+    "root_cause": "Unindexed sequential scan query holding ShareLock on orders_ledger blocked concurrent writes.",
+    "investigation_steps": [
+      "Added read replica (did not relieve write lock contention)",
+      "Identified blocking PID via pg_stat_activity",
+      "Added composite index concurrently and optimized batch query pagination"
+    ],
+    "failed_fixes": [
+      "Scaling read replicas did not reduce lock wait latency on the primary writer"
+    ],
+    "successful_resolution": "Optimized slow query with keyset pagination and created composite index CONCURRENTLY.",
+    "engineer_feedback": "Require EXPLAIN ANALYZE verification on queries touching orders_ledger.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-010"],
+    "pattern_tags": ["db_latency", "slow_query", "lock_contention"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-004",
+    "title": "Payment API connection exhaustion during flash-sale traffic",
+    "description": "Payment API returned 503 gateway errors during peak checkout traffic after an earlier Helm values adjustment lowered max pool size.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "Payment API",
+    "aliases": ["Payment Gateway", "payments", "checkout-api"],
+    "occurred_at": "2026-10-02T18:05:00Z",
+    "resolved_at": "2026-10-02T18:42:00Z",
+    "error_messages": [
+      "ERROR: Connection pool exhausted - remaining connection slots are reserved",
+      "ERROR: HikariPool-1 - Connection is not available, request timed out",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-10-02T18:05:11Z ERROR payment-api: Connection pool exhausted - remaining connection slots are reserved\n2026-10-02T18:05:15Z ERROR payment-api: HTTP 503 Service Unavailable",
+    "deployment_changes": ["Helm chart config override set max_connections=12 during staging sync"],
+    "root_cause": "Connection pool limits set too low relative to concurrent worker threads under peak checkout volume.",
+    "investigation_steps": [
+      "Verified restarting payment pods failed to clear 503s",
+      "Compared pool configuration against INC-001 history",
+      "Adjusted pool limits and validated DB max_connections headroom"
+    ],
+    "failed_fixes": [
+      "Restarting the service alone failed to resolve connection exhaustion"
+    ],
+    "successful_resolution": "Adjusted connection pool limits and pgbouncer transaction pooling ceiling to match peak concurrency.",
+    "engineer_feedback": "Recurring pattern with INC-001: enforce pool_size minimum guardrails in CI.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-001", "INC-011"],
+    "pattern_tags": ["connection_pool", "http_503", "config_regression", "payment"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-005",
+    "title": "Failed release rollout causing CrashLoopBackOff on checkout-service",
+    "description": "Automated deployment v3.8.0 crashed immediately on startup with ModuleNotFoundError, causing HTTP 502 Bad Gateway at the edge.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Deployment",
+    "aliases": ["release pipeline", "ci/cd", "kubernetes", "checkout-service"],
+    "occurred_at": "2026-10-08T11:15:00Z",
+    "resolved_at": "2026-10-08T11:32:00Z",
+    "error_messages": [
+      "ERROR: ModuleNotFoundError: No module named 'stripe_webhook_validator'",
+      "Pod CrashLoopBackOff (exit code 1)",
+      "HTTP 502 Bad Gateway"
+    ],
+    "log_evidence": "2026-10-08T11:15:09Z ERROR kubelet: Pod checkout-service CrashLoopBackOff\n2026-10-08T11:15:12Z ERROR checkout-service: ModuleNotFoundError: No module named 'stripe_webhook_validator'",
+    "deployment_changes": ["Rolled out checkout-service v3.8.0 with unpinned transitive dependency"],
+    "root_cause": "Incompatible dependency version bump in release v3.8.0 omitted required module from container build.",
+    "investigation_steps": [
+      "Checked pod startup logs via kubectl",
+      "Confirmed missing dependency in image layer",
+      "Restored pinned dependency version and rolled back release"
+    ],
+    "failed_fixes": [
+      "Increasing pod replica count did not help because all new pods crashed on import"
+    ],
+    "successful_resolution": "Restored pinned dependency version in requirements.lock and redeployed v3.7.9.",
+    "engineer_feedback": "Run container import smoke test in CI before pushing deployment artifacts.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-012", "INC-013"],
+    "pattern_tags": ["deployment_failure", "dependency_regression", "crashloop"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-006",
+    "title": "Notification email and webhook delivery delays (>15 min lag)",
+    "description": "Transactional email receipts and webhook callbacks queued up with >180k Kafka consumer lag following marketing campaign burst.",
+    "severity": "medium",
+    "status": "resolved",
+    "service": "Notification",
+    "aliases": ["notifications", "email worker", "messaging", "webhook worker"],
+    "occurred_at": "2026-10-12T15:00:00Z",
+    "resolved_at": "2026-10-12T15:35:00Z",
+    "error_messages": [
+      "WARN: Kafka consumer lag reached 184,200 messages",
+      "ERROR: Queue depth critical - worker pool starved"
+    ],
+    "log_evidence": "2026-10-12T15:00:12Z WARN notification-worker: Kafka consumer lag 184200\n2026-10-12T15:00:25Z ERROR notification-api: delivery delay > 900s",
+    "deployment_changes": ["High-volume batch campaign triggered 10x notification events"],
+    "root_cause": "Insufficient notification consumer worker replicas to drain partition throughput during burst.",
+    "investigation_steps": [
+      "Verified SMTP provider health (normal)",
+      "Inspected Kafka consumer group lag per partition",
+      "Scaled notification consumer workers from 4 to 16 matching partition count"
+    ],
+    "failed_fixes": [
+      "Restarting Kafka brokers was unnecessary and risked consumer rebalance storms"
+    ],
+    "successful_resolution": "Scaled queue workers from 4 to 16 and enabled HPA lag-based autoscaling.",
+    "engineer_feedback": "Ensure consumer worker count scales proportionally with partition count.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-014"],
+    "pattern_tags": ["queue_backlog", "kafka_lag", "autoscaling"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-007",
+    "title": "Payment API HTTP 503 caused by upstream DNS & VPC routing failure",
+    "description": "Payment Gateway returned HTTP 503 Service Unavailable across /v1/charges, mimicking pool exhaustion outward symptoms, while database metrics remained idle.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "Payment API",
+    "aliases": ["Payment Gateway", "payments", "checkout-api"],
+    "occurred_at": "2026-10-18T08:40:00Z",
+    "resolved_at": "2026-10-18T09:15:00Z",
+    "error_messages": [
+      "ERROR: dial tcp 10.42.8.19:8443: connect: no route to host",
+      "ERROR: DNS resolution failed for upstream ledger.internal (NXDOMAIN)",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-10-18T08:40:10Z ERROR payment-gateway: dial tcp 10.42.8.19:8443: connect: no route to host\n2026-10-18T08:40:12Z ERROR payment-gateway: DNS resolution failed (NXDOMAIN)\n2026-10-18T08:40:18Z ERROR payment-gateway: HTTP 503 Service Unavailable",
+    "deployment_changes": ["Applied Terraform VPC route-table update in eu-west-1"],
+    "root_cause": "Network connectivity & internal DNS routing regression (NOT connection pool exhaustion) severed traffic to upstream ledger.",
+    "investigation_steps": [
+      "Checked DB connection pool (healthy at 15% utilization — ruled out INC-001 cause)",
+      "Found NXDOMAIN and EHOSTUNREACH in payment-gateway logs",
+      "Reverted faulty VPC route-table entry and restored CoreDNS forwarding"
+    ],
+    "failed_fixes": [
+      "Increasing DB connection pool size had zero effect because the failure was network/DNS reachability"
+    ],
+    "successful_resolution": "Restored VPC peering route-table rule and flushed stale CoreDNS negative cache.",
+    "engineer_feedback": "Critical lesson: HTTP 503 on Payment API does NOT always mean connection pool exhaustion; verify network vs DB signals first.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-017"],
+    "pattern_tags": ["network_connectivity", "dns_failure", "http_503", "payment"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-008",
+    "title": "Payment API HTTP 503 due to expired mTLS bank client certificate",
+    "description": "Payment API failed card authorization calls with HTTP 503 while internal databases and network routes were healthy.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "Payment API",
+    "aliases": ["Payment Gateway", "payments"],
+    "occurred_at": "2026-10-21T02:00:00Z",
+    "resolved_at": "2026-10-21T02:45:00Z",
+    "error_messages": [
+      "ERROR: TLS handshake failed: x509: certificate has expired",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-10-21T02:00:04Z ERROR payment-api: TLS handshake failed x509 certificate has expired\n2026-10-21T02:00:09Z ERROR payment-gateway: HTTP 503 Service Unavailable",
+    "deployment_changes": ["Client certificate annual renewal window missed"],
+    "root_cause": "Expired mTLS client certificate used to authenticate with acquiring bank gateway.",
+    "investigation_steps": [
+      "Ruled out DB pool exhaustion and DNS issues via log inspection",
+      "Observed x509 certificate expiry error in TLS handshake logs",
+      "Rotated renewed mTLS secret in Kubernetes and reloaded gateway"
+    ],
+    "failed_fixes": [
+      "Restarting gateway pods did not renew the expired secret"
+    ],
+    "successful_resolution": "Uploaded renewed mTLS certificate bundle to Vault and triggered zero-downtime secret reload.",
+    "engineer_feedback": "Added Prometheus alert at 30/14/7 days before certificate NotAfter.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-019"],
+    "pattern_tags": ["ssl_certificate", "http_503", "payment"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-009",
+    "title": "Authentication 401 surge caused by NTP clock skew on auth nodes",
+    "description": "Subset of auth nodes issued JWTs with future iat timestamps, causing downstream services to reject valid logins with HTTP 401.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Authentication",
+    "aliases": ["auth service", "identity", "login"],
+    "occurred_at": "2026-10-24T07:15:00Z",
+    "resolved_at": "2026-10-24T07:50:00Z",
+    "error_messages": [
+      "ERROR: JWT token not yet valid (iat in future) - HTTP 401 Unauthorized"
+    ],
+    "log_evidence": "2026-10-24T07:15:03Z ERROR auth-service: JWT validation failed token used before issued (clock skew 47s)\n2026-10-24T07:15:10Z ERROR api-gateway: HTTP 401 Unauthorized",
+    "deployment_changes": ["Host kernel reboot left chronyd disabled on 3 auth VMs"],
+    "root_cause": "NTP clock drift (47s ahead) on 3 auth instances caused valid tokens to fail clock-skew checks (not a signing key issue).",
+    "investigation_steps": [
+      "Verified JWKS signing keys matched (ruled out INC-002)",
+      "Detected 47-second clock offset in token iat claims",
+      "Restarted chronyd and enabled NTP sync monitoring"
+    ],
+    "failed_fixes": [
+      "Re-deploying signing keys did not resolve intermittent 401s"
+    ],
+    "successful_resolution": "Resynchronized NTP (chronyd) across auth fleet and added 30s leeway.",
+    "engineer_feedback": "Check iat/exp timestamps before blaming JWKS signing keys on 401 bursts.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-002"],
+    "pattern_tags": ["auth_failure", "clock_skew"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-010",
+    "title": "Database latency spike from missing index after schema migration",
+    "description": "Read/write p95 database latency degraded to 8s immediately after migrating customer_invoices table.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Database",
+    "aliases": ["postgres", "primary db", "billing-db"],
+    "occurred_at": "2026-10-28T13:10:00Z",
+    "resolved_at": "2026-10-28T13:50:00Z",
+    "error_messages": [
+      "WARN: slow query 8900ms sequential scan on customer_invoices",
+      "ERROR: statement timeout"
+    ],
+    "log_evidence": "2026-10-28T13:10:09Z WARN billing-db: slow query 8900ms seq scan on customer_invoices\n2026-10-28T13:10:19Z ERROR billing-api: database statement timeout",
+    "deployment_changes": ["Applied Alembic migration 0042_alter_customer_invoices"],
+    "root_cause": "Migration dropped old lookup index without recreating composite index on (org_id, status).",
+    "investigation_steps": [
+      "Inspected pg_stat_statements top slow queries",
+      "Created missing composite index CONCURRENTLY"
+    ],
+    "failed_fixes": ["Vertical CPU scaling only masked sequential scan CPU saturation briefly"],
+    "successful_resolution": "Created composite index CONCURRENTLY on customer_invoices(org_id, status).",
+    "engineer_feedback": "Audit Alembic migrations for dropped indexes before merge.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-003"],
+    "pattern_tags": ["db_latency", "slow_query", "migration"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-011",
+    "title": "Database connection exhaustion caused by unclosed ORM sessions in worker",
+    "description": "Payment and checkout services exhausted PostgreSQL max_connections when async background worker leaked transactions on exception.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "Database",
+    "aliases": ["postgres", "Payment API", "worker"],
+    "occurred_at": "2026-11-02T20:10:00Z",
+    "resolved_at": "2026-11-02T20:55:00Z",
+    "error_messages": [
+      "ERROR: FATAL: remaining connection slots are reserved for non-replication superuser connections",
+      "ERROR: Connection pool exhausted"
+    ],
+    "log_evidence": "2026-11-02T20:10:04Z ERROR postgres: FATAL remaining connection slots reserved\n2026-11-02T20:10:11Z ERROR worker: Connection pool exhausted idle in transaction",
+    "deployment_changes": ["Deployed reconciliation-worker v1.4.2"],
+    "root_cause": "Missing context-manager cleanup left PostgreSQL connections idle-in-transaction until pool exhaustion.",
+    "investigation_steps": [
+      "Queried pg_stat_activity showing 180 idle-in-transaction connections from reconciliation-worker",
+      "Terminated leaked connections and patched session context manager"
+    ],
+    "failed_fixes": ["Restarting API servers failed because worker immediately re-consumed pool slots"],
+    "successful_resolution": "Patched session context manager with finally: db.close() and set idle_in_transaction_session_timeout=30s.",
+    "engineer_feedback": "Enforce idle_in_transaction_session_timeout on all PostgreSQL roles.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-001", "INC-004"],
+    "pattern_tags": ["connection_pool", "connection_leak", "database"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-012",
+    "title": "API Gateway 502 Bad Gateway after malformed Envoy route push",
+    "description": "Edge Envoy proxies returned 502 Bad Gateway across /api/v2/* routes immediately after ingress config sync.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "API Gateway",
+    "aliases": ["ingress", "envoy", "nginx", "edge proxy"],
+    "occurred_at": "2026-11-05T10:00:00Z",
+    "resolved_at": "2026-11-05T10:20:00Z",
+    "error_messages": [
+      "ERROR: HTTP 502 Bad Gateway upstream connect error",
+      "WARN: Envoy cluster route mismatch"
+    ],
+    "log_evidence": "2026-11-05T10:00:05Z ERROR envoy: upstream connect error or disconnect/reset before headers\n2026-11-05T10:00:09Z ERROR api-gateway: HTTP 502 Bad Gateway",
+    "deployment_changes": ["Pushed Envoy virtualhost route regex change"],
+    "root_cause": "Bad Envoy cluster prefix rewrite pointed /api/v2/* to deprecated non-existent upstream port.",
+    "investigation_steps": [
+      "Checked backend pod health (all healthy)",
+      "Diffed Envoy xDS route config and rolled back virtualhost manifest"
+    ],
+    "failed_fixes": ["Scaling backend pods had no effect since ingress traffic never reached healthy endpoints"],
+    "successful_resolution": "Rolled back Envoy ingress manifest and added route dry-run validation.",
+    "engineer_feedback": "Always canary Envoy route changes on 5% edge pop before global push.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-005"],
+    "pattern_tags": ["deployment_failure", "bad_gateway", "config_regression"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-013",
+    "title": "Order Service CrashLoopBackOff due to missing env var in Helm release",
+    "description": "Order Service pods failed readiness probes and entered CrashLoopBackOff during canary rollout.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Deployment",
+    "aliases": ["order-service", "kubernetes", "helm"],
+    "occurred_at": "2026-11-09T14:00:00Z",
+    "resolved_at": "2026-11-09T14:22:00Z",
+    "error_messages": [
+      "ERROR: KeyError: 'STRIPE_SIGNING_SECRET' on startup",
+      "Pod CrashLoopBackOff (exit code 1)"
+    ],
+    "log_evidence": "2026-11-09T14:00:12Z ERROR order-service: KeyError STRIPE_SIGNING_SECRET\n2026-11-09T14:00:18Z ERROR kubelet: CrashLoopBackOff",
+    "deployment_changes": ["Helm chart v4.2.0 added mandatory STRIPE_SIGNING_SECRET env key"],
+    "root_cause": "Missing secret key in production Kubernetes Secret manifest referenced by new Helm chart.",
+    "investigation_steps": [
+      "Inspected CrashLoopBackOff container logs",
+      "Provisioned secret key in Vault external-secrets and restarted rollout"
+    ],
+    "failed_fixes": ["Pod restarts alone looped on identical KeyError"],
+    "successful_resolution": "Added missing key to Vault secret store and re-triggered ArgoCD sync.",
+    "engineer_feedback": "Add pre-sync Kubernetes secret schema validation hook.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-005"],
+    "pattern_tags": ["deployment_failure", "crashloop", "missing_config"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-014",
+    "title": "Notification worker stall caused by poison-pill payload loop",
+    "description": "Notification consumers repeatedly crashed and requeued malformed UTF-8 event, stalling all downstream push notifications.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Notification",
+    "aliases": ["notifications", "rabbitmq", "push service"],
+    "occurred_at": "2026-11-12T17:30:00Z",
+    "resolved_at": "2026-11-12T18:10:00Z",
+    "error_messages": [
+      "ERROR: RabbitMQ consumer nack loop - queue depth growing",
+      "ERROR: UnicodeDecodeError processing message_id=99812"
+    ],
+    "log_evidence": "2026-11-12T17:30:08Z ERROR notification-worker: UnicodeDecodeError requeue=True\n2026-11-12T17:30:22Z WARN rabbitmq: queue depth 92,400",
+    "deployment_changes": ["No deploy; triggered by malformed upstream webhook payload"],
+    "root_cause": "Poison-pill message without max-retry Dead Letter Queue (DLQ) policy blocked consumer threads indefinitely.",
+    "investigation_steps": [
+      "Observed scaling workers did not clear lag because new workers picked up the same redelivered poison message",
+      "Moved poison message to DLQ and configured x-dead-letter-exchange"
+    ],
+    "failed_fixes": [
+      "Scaling queue workers failed to drain the queue due to immediate redelivery of poison message"
+    ],
+    "successful_resolution": "Quarantined poison message into DLQ and enforced max_retries=3 before dead-lettering.",
+    "engineer_feedback": "Queue backlog isn't always capacity; check redelivery count for poison pills before scaling.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-006"],
+    "pattern_tags": ["queue_backlog", "poison_message", "dlq"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-015",
+    "title": "Search service OOMKilled due to unbounded aggregation query cache",
+    "description": "Search API pods were OOMKilled every 12 minutes under facet aggregation queries, causing intermittent 502s.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Search",
+    "aliases": ["elasticsearch", "opensearch", "search-api"],
+    "occurred_at": "2026-11-15T19:00:00Z",
+    "resolved_at": "2026-11-15T19:45:00Z",
+    "error_messages": [
+      "ERROR: Container killed due to OOMKilled (memory limit 4Gi)",
+      "ERROR: Java heap space OutOfMemoryError"
+    ],
+    "log_evidence": "2026-11-15T19:00:10Z ERROR search-api: OutOfMemoryError heap exhausted\n2026-11-15T19:00:14Z ERROR kubelet: OOMKilled exit code 137",
+    "deployment_changes": ["Enabled in-memory cardinality aggregation caching in v2.9.0"],
+    "root_cause": "Unbounded LRU cache size allowed high-cardinality customer facets to exceed container memory limit.",
+    "investigation_steps": [
+      "Captured heap dump before pod eviction",
+      "Capped cache max_entries=5000 and bumped container memory limit to 6Gi"
+    ],
+    "failed_fixes": ["Restarting pods only delayed OOMKill by ~12 minutes"],
+    "successful_resolution": "Bounded in-memory cache size with explicit eviction TTL and restored stable heap headroom.",
+    "engineer_feedback": "Require max-size bounds on every in-process cache.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-016"],
+    "pattern_tags": ["memory_exhaustion", "oomkilled", "cache_unbounded"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-016",
+    "title": "Analytics worker CPU throttling from tight backoff-free retry loop",
+    "description": "Analytics ingestion CPU pegged at 100% and CFS throttling spiked when downstream webhook endpoint returned 429.",
+    "severity": "medium",
+    "status": "resolved",
+    "service": "Analytics Worker",
+    "aliases": ["analytics", "ingestion-worker"],
+    "occurred_at": "2026-11-18T11:20:00Z",
+    "resolved_at": "2026-11-18T11:55:00Z",
+    "error_messages": [
+      "WARN: CPU throttling 94% on analytics-worker",
+      "ERROR: Tight retry loop on HTTP 429 Too Many Requests"
+    ],
+    "log_evidence": "2026-11-18T11:20:02Z WARN cgroups: high CPU throttling\n2026-11-18T11:20:05Z ERROR analytics-worker: retrying immediately after 429",
+    "deployment_changes": ["Refactored webhook client retry handler"],
+    "root_cause": "Tight retry loop without exponential backoff + jitter saturated CPU cores during 429 rate-limit window.",
+    "investigation_steps": [
+      "Profiled worker CPU showing 90% time in HTTP retry spin",
+      "Added exponential backoff with full jitter and Honor Retry-After"
+    ],
+    "failed_fixes": ["Doubling CPU limits still saturated immediately"],
+    "successful_resolution": "Implemented exponential backoff with jitter and circuit breaker.",
+    "engineer_feedback": "Never deploy synchronous retries without bounded backoff + jitter.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-015"],
+    "pattern_tags": ["cpu_saturation", "retry_storm"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-017",
+    "title": "Kubernetes CoreDNS lookup timeouts due to conntrack table exhaustion",
+    "description": "Inter-service calls across EKS nodes experienced intermittent 5-second DNS timeouts and upstream ETIMEDOUT errors.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "DNS",
+    "aliases": ["coredns", "networking", "vpc", "service mesh"],
+    "occurred_at": "2026-11-21T06:00:00Z",
+    "resolved_at": "2026-11-21T06:48:00Z",
+    "error_messages": [
+      "ERROR: nf_conntrack: table full, dropping packet",
+      "ERROR: DNS resolution timeout (ETIMEDOUT)"
+    ],
+    "log_evidence": "2026-11-21T06:00:11Z ERROR kernel: nf_conntrack: table full dropping UDP DNS packet\n2026-11-21T06:00:14Z ERROR coredns: lookup failed ETIMEDOUT",
+    "deployment_changes": ["Node AMI upgrade reset sysctl net.netfilter.nf_conntrack_max"],
+    "root_cause": "Node kernel conntrack table exhausted under high short-lived UDP DNS traffic, dropping packets silently.",
+    "investigation_steps": [
+      "Observed dmesg nf_conntrack: table full errors",
+      "Enabled NodeLocal DNSCache and raised nf_conntrack_max"
+    ],
+    "failed_fixes": ["Scaling CoreDNS replicas alone did not stop node-level UDP packet drops"],
+    "successful_resolution": "Deployed NodeLocal DNSCache DaemonSet and tuned sysctl nf_conntrack_max.",
+    "engineer_feedback": "Check kernel conntrack metrics whenever 5s DNS timeouts appear.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-007"],
+    "pattern_tags": ["dns_failure", "network_connectivity", "conntrack"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-018",
+    "title": "Billing PostgreSQL disk full (ENOSPC) halting invoice writes",
+    "description": "Billing writes failed with No space left on device when unarchived WAL segments filled the root NVMe data volume.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "Storage",
+    "aliases": ["billing-db", "postgres", "disk", "volume"],
+    "occurred_at": "2026-11-25T04:15:00Z",
+    "resolved_at": "2026-11-25T05:00:00Z",
+    "error_messages": [
+      "ERROR: could not write to file pg_wal: No space left on device (ENOSPC)",
+      "ERROR: database switched to read-only file system"
+    ],
+    "log_evidence": "2026-11-25T04:15:02Z ERROR postgres: ENOSPC no space left on device pg_wal\n2026-11-25T04:15:10Z ERROR billing-api: read-only file system",
+    "deployment_changes": ["Stale replication slot left orphaned after read-replica decommission"],
+    "root_cause": "Orphaned PostgreSQL replication slot prevented WAL cleanup until disk hit 100%.",
+    "investigation_steps": [
+      "Checked df -h and pg_replication_slots",
+      "Dropped inactive orphaned replication slot and expanded EBS volume"
+    ],
+    "failed_fixes": ["Deleting application log files freed <500MB and disk re-filled in 4 minutes"],
+    "successful_resolution": "Dropped orphaned inactive replication slot and expanded storage volume with WAL alerting.",
+    "engineer_feedback": "Always drop replication slots when decommissioning replicas.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-003"],
+    "pattern_tags": ["disk_full", "enospc", "wal_retention"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-019",
+    "title": "Public API TLS handshake failure from expired intermediate certificate",
+    "description": "Mobile SDK and webhook integrations failed HTTPS handshakes with x509 certificate verification errors.",
+    "severity": "critical",
+    "status": "resolved",
+    "service": "API Gateway",
+    "aliases": ["edge proxy", "tls", "ssl", "ingress"],
+    "occurred_at": "2026-11-29T00:05:00Z",
+    "resolved_at": "2026-11-29T00:40:00Z",
+    "error_messages": [
+      "ERROR: TLS handshake failed: x509: certificate has expired",
+      "ERROR: SSL_ERROR_EXPIRED_CERT_ALERT"
+    ],
+    "log_evidence": "2026-11-29T00:05:02Z ERROR ingress: tls handshake x509 certificate has expired\n2026-11-29T00:05:09Z ERROR mobile-api: SSL certificate verify failed",
+    "deployment_changes": ["Automated cert-manager issuer webhook failed renewal silently"],
+    "root_cause": "Expired intermediate TLS certificate chain served by edge ingress controller.",
+    "investigation_steps": [
+      "Verified certificate chain with openssl s_client",
+      "Fixed cert-manager ACME DNS01 IAM permission and forced certificate reissue"
+    ],
+    "failed_fixes": ["Restarting ingress pods kept serving the same cached expired TLS secret"],
+    "successful_resolution": "Re-issued fullchain TLS certificate via cert-manager and refreshed ingress TLS secret.",
+    "engineer_feedback": "Alert on cert-manager Ready=False status immediately, not only expiry.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-008"],
+    "pattern_tags": ["ssl_certificate", "tls_handshake"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "incident_code": "INC-020",
+    "title": "Redis session cache stampede and maxmemory eviction storm",
+    "description": "Redis hit 100% memory utilization and evicted active user sessions after uniform 24h TTL expired simultaneously.",
+    "severity": "high",
+    "status": "resolved",
+    "service": "Cache",
+    "aliases": ["redis", "session store", "memcached"],
+    "occurred_at": "2026-12-02T13:00:00Z",
+    "resolved_at": "2026-12-02T13:40:00Z",
+    "error_messages": [
+      "WARN: Redis maxmemory reached; evicted keys spike",
+      "ERROR: Cache miss stampede hitting primary DB"
+    ],
+    "log_evidence": "2026-12-02T13:00:05Z WARN redis: maxmemory evicted 420k keys\n2026-12-02T13:00:14Z ERROR session-api: cache stampede DB fallback overload",
+    "deployment_changes": ["Batch pre-warm script set identical 86400s TTL on all session keys"],
+    "root_cause": "Uniform TTL caused synchronized cache expiration (thundering herd / stampede) exhausting Redis and DB.",
+    "investigation_steps": [
+      "Observed cache miss rate jumping from 2% to 91% on the hour",
+      "Added +/-15% TTL jitter and request coalescing (singleflight) in session-api"
+    ],
+    "failed_fixes": ["Flushing Redis made the stampede worse by dropping remaining warm keys"],
+    "successful_resolution": "Enabled request coalescing and randomized TTL jitter across cached keys.",
+    "engineer_feedback": "Never assign identical static TTLs during batch cache warming.",
+    "outcome": "fixed",
+    "related_incident_ids": ["INC-002"],
+    "pattern_tags": ["cache_failure", "thundering_herd", "redis"],
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  }
+]

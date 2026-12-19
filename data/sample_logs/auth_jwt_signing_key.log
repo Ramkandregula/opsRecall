@@ -1,0 +1,4 @@
+2026-12-16T12:04:01Z INFO  auth-service: Key rotation job triggered for JWKS kid=2026-12-a
+2026-12-16T12:04:19Z ERROR auth-service: JWT validation failed: invalid signature for issuer https://auth.acmecloud.dev
+2026-12-16T12:04:22Z ERROR auth-service: HTTP 401 Unauthorized on /oauth/token/verify (signing key mismatch)
+2026-12-16T12:04:30Z ERROR api-gateway: Authentication failed for 89% of incoming bearer tokens

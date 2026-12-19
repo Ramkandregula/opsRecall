@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: opsrecall-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-opsrecall}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opsrecall}
+      POSTGRES_DB: ${POSTGRES_DB:-opsrecall}
+    ports:
+      - "5432:5432"
+    volumes:
+      - opsrecall_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-opsrecall} -d ${POSTGRES_DB:-opsrecall}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  hindsight-db:
+    image: pgvector/pgvector:pg16
+    container_name: opsrecall-hindsight-db
+    environment:
+      POSTGRES_USER: ${HINDSIGHT_DB_USER:-hindsight_user}
+      POSTGRES_PASSWORD: ${HINDSIGHT_DB_PASSWORD:-hindsight_secret}
+      POSTGRES_DB: ${HINDSIGHT_DB_NAME:-hindsight_db}
+    volumes:
+      - hindsight_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${HINDSIGHT_DB_USER:-hindsight_user} -d ${HINDSIGHT_DB_NAME:-hindsight_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  hindsight:
+    image: images.hindsight.ai/hindsight:latest
+    container_name: opsrecall-hindsight
+    stop_grace_period: 75s
+    ports:
+      - "8888:8888"
+      - "9999:9999"
+    environment:
+      HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_API_LLM_PROVIDER:-openai}
+      HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_API_LLM_MODEL:-gpt-4o-mini}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_API_LLM_API_KEY:-}
+      HINDSIGHT_API_DATABASE_URL: postgresql://${HINDSIGHT_DB_USER:-hindsight_user}:${HINDSIGHT_DB_PASSWORD:-hindsight_secret}@hindsight-db:5432/${HINDSIGHT_DB_NAME:-hindsight_db}
+    depends_on:
+      hindsight-db:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: opsrecall-backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-opsrecall}:${POSTGRES_PASSWORD:-opsrecall}@postgres:5432/${POSTGRES_DB:-opsrecall}
+      HINDSIGHT_BASE_URL: http://hindsight:8888
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      hindsight:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: opsrecall-frontend
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+      VITE_WS_BASE_URL: ${VITE_WS_BASE_URL:-ws://localhost:8000}
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  opsrecall_pg_data:
+  hindsight_pg_data:

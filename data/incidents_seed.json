@@ -1,0 +1,1786 @@
+[
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-09-10T14:20:00Z",
+    "resolved_at": "2026-09-10T15:05:00Z",
+    "error_messages": [
+      "ERROR: Connection pool exhausted - timeout waiting for connection from pool",
+      "ERROR: Database connection timeout after 3000ms",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-09-10T14:20:10Z ERROR payment-api: Connection pool exhausted (active=8/8, waiting=52)\n2026-09-10T14:20:14Z ERROR payment-api: Database connection timeout after 3000ms\n2026-09-10T14:20:19Z ERROR payment-gateway: HTTP 503 Service Unavailable /v1/charges",
+    "deployment_changes": [
+      "Updated pgbouncer pool_size from 40 to 8 in payment-api v2.1.0"
+    ],
+    "root_cause": "Database connection pool exhaustion caused by an accidental reduction of pgbouncer pool_size in deployment configuration.",
+    "investigation_steps": [
+      "Checked Payment API HTTP 503 error rate spikes",
+      "Restarted payment-api pods (ineffective)",
+      "Inspected pgbouncer active vs waiting connections and recent config diff",
+      "Restored pool_size=40 and verified connection wait queue cleared"
+    ],
+    "failed_fixes": [
+      "Restarting the payment-api pods alone did not resolve the 503 outage; pools re-saturated within 30 seconds"
+    ],
+    "successful_resolution": "Restored previous connection pool settings (pool_size=40, max_overflow=20) and verified DB max_connections.",
+    "engineer_feedback": "Never restart payment pods before checking DB connection pool wait metrics when a config deploy precedes 503s.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-004",
+      "INC-011"
+    ],
+    "pattern_tags": [
+      "connection_pool",
+      "http_503",
+      "config_regression",
+      "payment"
+    ],
+    "aliases": [
+      "Payment Gateway",
+      "payments",
+      "checkout-api",
+      "billing-api"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-001",
+    "title": "Payment API returning HTTP 503 after config deployment",
+    "description": "Payment API /v1/charges and /v1/refunds endpoints returned HTTP 503 Service Unavailable immediately following a configuration push. Latency spiked and upstream requests timed out waiting for database connections.",
+    "service": "Payment API",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-09-14T09:10:00Z",
+    "resolved_at": "2026-09-14T09:45:00Z",
+    "error_messages": [
+      "ERROR: JWT validation failed: invalid signature",
+      "HTTP 401 Unauthorized on /oauth/token/verify"
+    ],
+    "log_evidence": "2026-09-14T09:10:05Z ERROR auth-service: JWT validation failed: invalid signature for kid=2026-09-b\n2026-09-14T09:10:12Z ERROR api-gateway: HTTP 401 Unauthorized",
+    "deployment_changes": [
+      "Rotated JWKS signing key config in auth-service"
+    ],
+    "root_cause": "Signing key configuration mismatch between token issuer and API gateway JWKS verifier cache.",
+    "investigation_steps": [
+      "Cleared Redis session cache (did not fix)",
+      "Inspected JWT kid header against published JWKS endpoint",
+      "Corrected signing key configuration and republished active public key"
+    ],
+    "failed_fixes": [
+      "Clearing Redis session cache did not fix token signature verification failures"
+    ],
+    "successful_resolution": "Corrected signing key configuration in auth-service and aligned JWKS key ID across gateway nodes.",
+    "engineer_feedback": "Always keep previous public key in JWKS for 24h overlap window during key rotation.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-009"
+    ],
+    "pattern_tags": [
+      "auth_failure",
+      "jwt_signing_key",
+      "config_regression"
+    ],
+    "aliases": [
+      "auth service",
+      "identity",
+      "login",
+      "oauth",
+      "token service"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-002",
+    "title": "Authentication service token verification failures (HTTP 401)",
+    "description": "Users were abruptly logged out and login/refresh calls returned HTTP 401 Unauthorized across web and mobile clients after scheduled auth service key rotation.",
+    "service": "Authentication",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-09-18T16:30:00Z",
+    "resolved_at": "2026-09-18T17:40:00Z",
+    "error_messages": [
+      "ERROR: Deadlock detected while waiting for ShareLock",
+      "ERROR: statement timeout exceeded (14200ms)",
+      "HTTP 504 Gateway Timeout"
+    ],
+    "log_evidence": "2026-09-18T16:30:10Z WARN orders-db: slow query 14200ms sequential scan on orders_ledger\n2026-09-18T16:30:22Z ERROR orders-db: lock wait timeout exceeded",
+    "deployment_changes": [
+      "Deployed analytics reconciliation batch query in reporting-v1.8"
+    ],
+    "root_cause": "Unindexed sequential scan query holding ShareLock on orders_ledger blocked concurrent writes.",
+    "investigation_steps": [
+      "Added read replica (did not relieve write lock contention)",
+      "Identified blocking PID via pg_stat_activity",
+      "Added composite index concurrently and optimized batch query pagination"
+    ],
+    "failed_fixes": [
+      "Scaling read replicas did not reduce lock wait latency on the primary writer"
+    ],
+    "successful_resolution": "Optimized slow query with keyset pagination and created composite index CONCURRENTLY.",
+    "engineer_feedback": "Require EXPLAIN ANALYZE verification on queries touching orders_ledger.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-010"
+    ],
+    "pattern_tags": [
+      "db_latency",
+      "slow_query",
+      "lock_contention"
+    ],
+    "aliases": [
+      "postgres",
+      "postgresql",
+      "primary db",
+      "orders-db",
+      "rds"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-003",
+    "title": "Database high query latency and lock timeouts on orders_ledger",
+    "description": "Primary PostgreSQL database p99 latency climbed above 12s, triggering downstream HTTP 504 timeouts on order history and checkout reconciliation.",
+    "service": "Database",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-10-02T18:05:00Z",
+    "resolved_at": "2026-10-02T18:42:00Z",
+    "error_messages": [
+      "ERROR: Connection pool exhausted - remaining connection slots are reserved",
+      "ERROR: HikariPool-1 - Connection is not available, request timed out",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-10-02T18:05:11Z ERROR payment-api: Connection pool exhausted - remaining connection slots are reserved\n2026-10-02T18:05:15Z ERROR payment-api: HTTP 503 Service Unavailable",
+    "deployment_changes": [
+      "Helm chart config override set max_connections=12 during staging sync"
+    ],
+    "root_cause": "Connection pool limits set too low relative to concurrent worker threads under peak checkout volume.",
+    "investigation_steps": [
+      "Verified restarting payment pods failed to clear 503s",
+      "Compared pool configuration against INC-001 history",
+      "Adjusted pool limits and validated DB max_connections headroom"
+    ],
+    "failed_fixes": [
+      "Restarting the service alone failed to resolve connection exhaustion"
+    ],
+    "successful_resolution": "Adjusted connection pool limits and pgbouncer transaction pooling ceiling to match peak concurrency.",
+    "engineer_feedback": "Recurring pattern with INC-001: enforce pool_size minimum guardrails in CI.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-001",
+      "INC-011"
+    ],
+    "pattern_tags": [
+      "connection_pool",
+      "http_503",
+      "config_regression",
+      "payment"
+    ],
+    "aliases": [
+      "Payment Gateway",
+      "payments",
+      "checkout-api"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-004",
+    "title": "Payment API connection exhaustion during flash-sale traffic",
+    "description": "Payment API returned 503 gateway errors during peak checkout traffic after an earlier Helm values adjustment lowered max pool size.",
+    "service": "Payment API",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-10-08T11:15:00Z",
+    "resolved_at": "2026-10-08T11:32:00Z",
+    "error_messages": [
+      "ERROR: ModuleNotFoundError: No module named 'stripe_webhook_validator'",
+      "Pod CrashLoopBackOff (exit code 1)",
+      "HTTP 502 Bad Gateway"
+    ],
+    "log_evidence": "2026-10-08T11:15:09Z ERROR kubelet: Pod checkout-service CrashLoopBackOff\n2026-10-08T11:15:12Z ERROR checkout-service: ModuleNotFoundError: No module named 'stripe_webhook_validator'",
+    "deployment_changes": [
+      "Rolled out checkout-service v3.8.0 with unpinned transitive dependency"
+    ],
+    "root_cause": "Incompatible dependency version bump in release v3.8.0 omitted required module from container build.",
+    "investigation_steps": [
+      "Checked pod startup logs via kubectl",
+      "Confirmed missing dependency in image layer",
+      "Restored pinned dependency version and rolled back release"
+    ],
+    "failed_fixes": [
+      "Increasing pod replica count did not help because all new pods crashed on import"
+    ],
+    "successful_resolution": "Restored pinned dependency version in requirements.lock and redeployed v3.7.9.",
+    "engineer_feedback": "Run container import smoke test in CI before pushing deployment artifacts.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-012",
+      "INC-013"
+    ],
+    "pattern_tags": [
+      "deployment_failure",
+      "dependency_regression",
+      "crashloop"
+    ],
+    "aliases": [
+      "release pipeline",
+      "ci/cd",
+      "kubernetes",
+      "checkout-service"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-005",
+    "title": "Failed release rollout causing CrashLoopBackOff on checkout-service",
+    "description": "Automated deployment v3.8.0 crashed immediately on startup with ModuleNotFoundError, causing HTTP 502 Bad Gateway at the edge.",
+    "service": "Deployment",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "medium",
+    "status": "resolved",
+    "occurred_at": "2026-10-12T15:00:00Z",
+    "resolved_at": "2026-10-12T15:35:00Z",
+    "error_messages": [
+      "WARN: Kafka consumer lag reached 184,200 messages",
+      "ERROR: Queue depth critical - worker pool starved"
+    ],
+    "log_evidence": "2026-10-12T15:00:12Z WARN notification-worker: Kafka consumer lag 184200\n2026-10-12T15:00:25Z ERROR notification-api: delivery delay > 900s",
+    "deployment_changes": [
+      "High-volume batch campaign triggered 10x notification events"
+    ],
+    "root_cause": "Insufficient notification consumer worker replicas to drain partition throughput during burst.",
+    "investigation_steps": [
+      "Verified SMTP provider health (normal)",
+      "Inspected Kafka consumer group lag per partition",
+      "Scaled notification consumer workers from 4 to 16 matching partition count"
+    ],
+    "failed_fixes": [
+      "Restarting Kafka brokers was unnecessary and risked consumer rebalance storms"
+    ],
+    "successful_resolution": "Scaled queue workers from 4 to 16 and enabled HPA lag-based autoscaling.",
+    "engineer_feedback": "Ensure consumer worker count scales proportionally with partition count.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-014"
+    ],
+    "pattern_tags": [
+      "queue_backlog",
+      "kafka_lag",
+      "autoscaling"
+    ],
+    "aliases": [
+      "notifications",
+      "email worker",
+      "messaging",
+      "webhook worker"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-006",
+    "title": "Notification email and webhook delivery delays (>15 min lag)",
+    "description": "Transactional email receipts and webhook callbacks queued up with >180k Kafka consumer lag following marketing campaign burst.",
+    "service": "Notification",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-10-18T08:40:00Z",
+    "resolved_at": "2026-10-18T09:15:00Z",
+    "error_messages": [
+      "ERROR: dial tcp 10.42.8.19:8443: connect: no route to host",
+      "ERROR: DNS resolution failed for upstream ledger.internal (NXDOMAIN)",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-10-18T08:40:10Z ERROR payment-gateway: dial tcp 10.42.8.19:8443: connect: no route to host\n2026-10-18T08:40:12Z ERROR payment-gateway: DNS resolution failed (NXDOMAIN)\n2026-10-18T08:40:18Z ERROR payment-gateway: HTTP 503 Service Unavailable",
+    "deployment_changes": [
+      "Applied Terraform VPC route-table update in eu-west-1"
+    ],
+    "root_cause": "Network connectivity & internal DNS routing regression (NOT connection pool exhaustion) severed traffic to upstream ledger.",
+    "investigation_steps": [
+      "Checked DB connection pool (healthy at 15% utilization \u2014 ruled out INC-001 cause)",
+      "Found NXDOMAIN and EHOSTUNREACH in payment-gateway logs",
+      "Reverted faulty VPC route-table entry and restored CoreDNS forwarding"
+    ],
+    "failed_fixes": [
+      "Increasing DB connection pool size had zero effect because the failure was network/DNS reachability"
+    ],
+    "successful_resolution": "Restored VPC peering route-table rule and flushed stale CoreDNS negative cache.",
+    "engineer_feedback": "Critical lesson: HTTP 503 on Payment API does NOT always mean connection pool exhaustion; verify network vs DB signals first.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-017"
+    ],
+    "pattern_tags": [
+      "network_connectivity",
+      "dns_failure",
+      "http_503",
+      "payment"
+    ],
+    "aliases": [
+      "Payment Gateway",
+      "payments",
+      "checkout-api"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-007",
+    "title": "Payment API HTTP 503 caused by upstream DNS & VPC routing failure",
+    "description": "Payment Gateway returned HTTP 503 Service Unavailable across /v1/charges, mimicking pool exhaustion outward symptoms, while database metrics remained idle.",
+    "service": "Payment API",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-10-21T02:00:00Z",
+    "resolved_at": "2026-10-21T02:45:00Z",
+    "error_messages": [
+      "ERROR: TLS handshake failed: x509: certificate has expired",
+      "HTTP 503 Service Unavailable"
+    ],
+    "log_evidence": "2026-10-21T02:00:04Z ERROR payment-api: TLS handshake failed x509 certificate has expired\n2026-10-21T02:00:09Z ERROR payment-gateway: HTTP 503 Service Unavailable",
+    "deployment_changes": [
+      "Client certificate annual renewal window missed"
+    ],
+    "root_cause": "Expired mTLS client certificate used to authenticate with acquiring bank gateway.",
+    "investigation_steps": [
+      "Ruled out DB pool exhaustion and DNS issues via log inspection",
+      "Observed x509 certificate expiry error in TLS handshake logs",
+      "Rotated renewed mTLS secret in Kubernetes and reloaded gateway"
+    ],
+    "failed_fixes": [
+      "Restarting gateway pods did not renew the expired secret"
+    ],
+    "successful_resolution": "Uploaded renewed mTLS certificate bundle to Vault and triggered zero-downtime secret reload.",
+    "engineer_feedback": "Added Prometheus alert at 30/14/7 days before certificate NotAfter.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-019"
+    ],
+    "pattern_tags": [
+      "ssl_certificate",
+      "http_503",
+      "payment"
+    ],
+    "aliases": [
+      "Payment Gateway",
+      "payments"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-008",
+    "title": "Payment API HTTP 503 due to expired mTLS bank client certificate",
+    "description": "Payment API failed card authorization calls with HTTP 503 while internal databases and network routes were healthy.",
+    "service": "Payment API",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-10-24T07:15:00Z",
+    "resolved_at": "2026-10-24T07:50:00Z",
+    "error_messages": [
+      "ERROR: JWT token not yet valid (iat in future) - HTTP 401 Unauthorized"
+    ],
+    "log_evidence": "2026-10-24T07:15:03Z ERROR auth-service: JWT validation failed token used before issued (clock skew 47s)\n2026-10-24T07:15:10Z ERROR api-gateway: HTTP 401 Unauthorized",
+    "deployment_changes": [
+      "Host kernel reboot left chronyd disabled on 3 auth VMs"
+    ],
+    "root_cause": "NTP clock drift (47s ahead) on 3 auth instances caused valid tokens to fail clock-skew checks (not a signing key issue).",
+    "investigation_steps": [
+      "Verified JWKS signing keys matched (ruled out INC-002)",
+      "Detected 47-second clock offset in token iat claims",
+      "Restarted chronyd and enabled NTP sync monitoring"
+    ],
+    "failed_fixes": [
+      "Re-deploying signing keys did not resolve intermittent 401s"
+    ],
+    "successful_resolution": "Resynchronized NTP (chronyd) across auth fleet and added 30s leeway.",
+    "engineer_feedback": "Check iat/exp timestamps before blaming JWKS signing keys on 401 bursts.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-002"
+    ],
+    "pattern_tags": [
+      "auth_failure",
+      "clock_skew"
+    ],
+    "aliases": [
+      "auth service",
+      "identity",
+      "login"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-009",
+    "title": "Authentication 401 surge caused by NTP clock skew on auth nodes",
+    "description": "Subset of auth nodes issued JWTs with future iat timestamps, causing downstream services to reject valid logins with HTTP 401.",
+    "service": "Authentication",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-10-28T13:10:00Z",
+    "resolved_at": "2026-10-28T13:50:00Z",
+    "error_messages": [
+      "WARN: slow query 8900ms sequential scan on customer_invoices",
+      "ERROR: statement timeout"
+    ],
+    "log_evidence": "2026-10-28T13:10:09Z WARN billing-db: slow query 8900ms seq scan on customer_invoices\n2026-10-28T13:10:19Z ERROR billing-api: database statement timeout",
+    "deployment_changes": [
+      "Applied Alembic migration 0042_alter_customer_invoices"
+    ],
+    "root_cause": "Migration dropped old lookup index without recreating composite index on (org_id, status).",
+    "investigation_steps": [
+      "Inspected pg_stat_statements top slow queries",
+      "Created missing composite index CONCURRENTLY"
+    ],
+    "failed_fixes": [
+      "Vertical CPU scaling only masked sequential scan CPU saturation briefly"
+    ],
+    "successful_resolution": "Created composite index CONCURRENTLY on customer_invoices(org_id, status).",
+    "engineer_feedback": "Audit Alembic migrations for dropped indexes before merge.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-003"
+    ],
+    "pattern_tags": [
+      "db_latency",
+      "slow_query",
+      "migration"
+    ],
+    "aliases": [
+      "postgres",
+      "primary db",
+      "billing-db"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-010",
+    "title": "Database latency spike from missing index after schema migration",
+    "description": "Read/write p95 database latency degraded to 8s immediately after migrating customer_invoices table.",
+    "service": "Database",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-11-02T20:10:00Z",
+    "resolved_at": "2026-11-02T20:55:00Z",
+    "error_messages": [
+      "ERROR: FATAL: remaining connection slots are reserved for non-replication superuser connections",
+      "ERROR: Connection pool exhausted"
+    ],
+    "log_evidence": "2026-11-02T20:10:04Z ERROR postgres: FATAL remaining connection slots reserved\n2026-11-02T20:10:11Z ERROR worker: Connection pool exhausted idle in transaction",
+    "deployment_changes": [
+      "Deployed reconciliation-worker v1.4.2"
+    ],
+    "root_cause": "Missing context-manager cleanup left PostgreSQL connections idle-in-transaction until pool exhaustion.",
+    "investigation_steps": [
+      "Queried pg_stat_activity showing 180 idle-in-transaction connections from reconciliation-worker",
+      "Terminated leaked connections and patched session context manager"
+    ],
+    "failed_fixes": [
+      "Restarting API servers failed because worker immediately re-consumed pool slots"
+    ],
+    "successful_resolution": "Patched session context manager with finally: db.close() and set idle_in_transaction_session_timeout=30s.",
+    "engineer_feedback": "Enforce idle_in_transaction_session_timeout on all PostgreSQL roles.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-001",
+      "INC-004"
+    ],
+    "pattern_tags": [
+      "connection_pool",
+      "connection_leak",
+      "database"
+    ],
+    "aliases": [
+      "postgres",
+      "Payment API",
+      "worker"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-011",
+    "title": "Database connection exhaustion caused by unclosed ORM sessions in worker",
+    "description": "Payment and checkout services exhausted PostgreSQL max_connections when async background worker leaked transactions on exception.",
+    "service": "Database",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-11-05T10:00:00Z",
+    "resolved_at": "2026-11-05T10:20:00Z",
+    "error_messages": [
+      "ERROR: HTTP 502 Bad Gateway upstream connect error",
+      "WARN: Envoy cluster route mismatch"
+    ],
+    "log_evidence": "2026-11-05T10:00:05Z ERROR envoy: upstream connect error or disconnect/reset before headers\n2026-11-05T10:00:09Z ERROR api-gateway: HTTP 502 Bad Gateway",
+    "deployment_changes": [
+      "Pushed Envoy virtualhost route regex change"
+    ],
+    "root_cause": "Bad Envoy cluster prefix rewrite pointed /api/v2/* to deprecated non-existent upstream port.",
+    "investigation_steps": [
+      "Checked backend pod health (all healthy)",
+      "Diffed Envoy xDS route config and rolled back virtualhost manifest"
+    ],
+    "failed_fixes": [
+      "Scaling backend pods had no effect since ingress traffic never reached healthy endpoints"
+    ],
+    "successful_resolution": "Rolled back Envoy ingress manifest and added route dry-run validation.",
+    "engineer_feedback": "Always canary Envoy route changes on 5% edge pop before global push.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-005"
+    ],
+    "pattern_tags": [
+      "deployment_failure",
+      "bad_gateway",
+      "config_regression"
+    ],
+    "aliases": [
+      "ingress",
+      "envoy",
+      "nginx",
+      "edge proxy"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-012",
+    "title": "API Gateway 502 Bad Gateway after malformed Envoy route push",
+    "description": "Edge Envoy proxies returned 502 Bad Gateway across /api/v2/* routes immediately after ingress config sync.",
+    "service": "API Gateway",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-11-09T14:00:00Z",
+    "resolved_at": "2026-11-09T14:22:00Z",
+    "error_messages": [
+      "ERROR: KeyError: 'STRIPE_SIGNING_SECRET' on startup",
+      "Pod CrashLoopBackOff (exit code 1)"
+    ],
+    "log_evidence": "2026-11-09T14:00:12Z ERROR order-service: KeyError STRIPE_SIGNING_SECRET\n2026-11-09T14:00:18Z ERROR kubelet: CrashLoopBackOff",
+    "deployment_changes": [
+      "Helm chart v4.2.0 added mandatory STRIPE_SIGNING_SECRET env key"
+    ],
+    "root_cause": "Missing secret key in production Kubernetes Secret manifest referenced by new Helm chart.",
+    "investigation_steps": [
+      "Inspected CrashLoopBackOff container logs",
+      "Provisioned secret key in Vault external-secrets and restarted rollout"
+    ],
+    "failed_fixes": [
+      "Pod restarts alone looped on identical KeyError"
+    ],
+    "successful_resolution": "Added missing key to Vault secret store and re-triggered ArgoCD sync.",
+    "engineer_feedback": "Add pre-sync Kubernetes secret schema validation hook.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-005"
+    ],
+    "pattern_tags": [
+      "deployment_failure",
+      "crashloop",
+      "missing_config"
+    ],
+    "aliases": [
+      "order-service",
+      "kubernetes",
+      "helm"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-013",
+    "title": "Order Service CrashLoopBackOff due to missing env var in Helm release",
+    "description": "Order Service pods failed readiness probes and entered CrashLoopBackOff during canary rollout.",
+    "service": "Deployment",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-11-12T17:30:00Z",
+    "resolved_at": "2026-11-12T18:10:00Z",
+    "error_messages": [
+      "ERROR: RabbitMQ consumer nack loop - queue depth growing",
+      "ERROR: UnicodeDecodeError processing message_id=99812"
+    ],
+    "log_evidence": "2026-11-12T17:30:08Z ERROR notification-worker: UnicodeDecodeError requeue=True\n2026-11-12T17:30:22Z WARN rabbitmq: queue depth 92,400",
+    "deployment_changes": [
+      "No deploy; triggered by malformed upstream webhook payload"
+    ],
+    "root_cause": "Poison-pill message without max-retry Dead Letter Queue (DLQ) policy blocked consumer threads indefinitely.",
+    "investigation_steps": [
+      "Observed scaling workers did not clear lag because new workers picked up the same redelivered poison message",
+      "Moved poison message to DLQ and configured x-dead-letter-exchange"
+    ],
+    "failed_fixes": [
+      "Scaling queue workers failed to drain the queue due to immediate redelivery of poison message"
+    ],
+    "successful_resolution": "Quarantined poison message into DLQ and enforced max_retries=3 before dead-lettering.",
+    "engineer_feedback": "Queue backlog isn't always capacity; check redelivery count for poison pills before scaling.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-006"
+    ],
+    "pattern_tags": [
+      "queue_backlog",
+      "poison_message",
+      "dlq"
+    ],
+    "aliases": [
+      "notifications",
+      "rabbitmq",
+      "push service"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-014",
+    "title": "Notification worker stall caused by poison-pill payload loop",
+    "description": "Notification consumers repeatedly crashed and requeued malformed UTF-8 event, stalling all downstream push notifications.",
+    "service": "Notification",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-11-15T19:00:00Z",
+    "resolved_at": "2026-11-15T19:45:00Z",
+    "error_messages": [
+      "ERROR: Container killed due to OOMKilled (memory limit 4Gi)",
+      "ERROR: Java heap space OutOfMemoryError"
+    ],
+    "log_evidence": "2026-11-15T19:00:10Z ERROR search-api: OutOfMemoryError heap exhausted\n2026-11-15T19:00:14Z ERROR kubelet: OOMKilled exit code 137",
+    "deployment_changes": [
+      "Enabled in-memory cardinality aggregation caching in v2.9.0"
+    ],
+    "root_cause": "Unbounded LRU cache size allowed high-cardinality customer facets to exceed container memory limit.",
+    "investigation_steps": [
+      "Captured heap dump before pod eviction",
+      "Capped cache max_entries=5000 and bumped container memory limit to 6Gi"
+    ],
+    "failed_fixes": [
+      "Restarting pods only delayed OOMKill by ~12 minutes"
+    ],
+    "successful_resolution": "Bounded in-memory cache size with explicit eviction TTL and restored stable heap headroom.",
+    "engineer_feedback": "Require max-size bounds on every in-process cache.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-016"
+    ],
+    "pattern_tags": [
+      "memory_exhaustion",
+      "oomkilled",
+      "cache_unbounded"
+    ],
+    "aliases": [
+      "elasticsearch",
+      "opensearch",
+      "search-api"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-015",
+    "title": "Search service OOMKilled due to unbounded aggregation query cache",
+    "description": "Search API pods were OOMKilled every 12 minutes under facet aggregation queries, causing intermittent 502s.",
+    "service": "Search",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "medium",
+    "status": "resolved",
+    "occurred_at": "2026-11-18T11:20:00Z",
+    "resolved_at": "2026-11-18T11:55:00Z",
+    "error_messages": [
+      "WARN: CPU throttling 94% on analytics-worker",
+      "ERROR: Tight retry loop on HTTP 429 Too Many Requests"
+    ],
+    "log_evidence": "2026-11-18T11:20:02Z WARN cgroups: high CPU throttling\n2026-11-18T11:20:05Z ERROR analytics-worker: retrying immediately after 429",
+    "deployment_changes": [
+      "Refactored webhook client retry handler"
+    ],
+    "root_cause": "Tight retry loop without exponential backoff + jitter saturated CPU cores during 429 rate-limit window.",
+    "investigation_steps": [
+      "Profiled worker CPU showing 90% time in HTTP retry spin",
+      "Added exponential backoff with full jitter and Honor Retry-After"
+    ],
+    "failed_fixes": [
+      "Doubling CPU limits still saturated immediately"
+    ],
+    "successful_resolution": "Implemented exponential backoff with jitter and circuit breaker.",
+    "engineer_feedback": "Never deploy synchronous retries without bounded backoff + jitter.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-015"
+    ],
+    "pattern_tags": [
+      "cpu_saturation",
+      "retry_storm"
+    ],
+    "aliases": [
+      "analytics",
+      "ingestion-worker"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-016",
+    "title": "Analytics worker CPU throttling from tight backoff-free retry loop",
+    "description": "Analytics ingestion CPU pegged at 100% and CFS throttling spiked when downstream webhook endpoint returned 429.",
+    "service": "Analytics Worker",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-11-21T06:00:00Z",
+    "resolved_at": "2026-11-21T06:48:00Z",
+    "error_messages": [
+      "ERROR: nf_conntrack: table full, dropping packet",
+      "ERROR: DNS resolution timeout (ETIMEDOUT)"
+    ],
+    "log_evidence": "2026-11-21T06:00:11Z ERROR kernel: nf_conntrack: table full dropping UDP DNS packet\n2026-11-21T06:00:14Z ERROR coredns: lookup failed ETIMEDOUT",
+    "deployment_changes": [
+      "Node AMI upgrade reset sysctl net.netfilter.nf_conntrack_max"
+    ],
+    "root_cause": "Node kernel conntrack table exhausted under high short-lived UDP DNS traffic, dropping packets silently.",
+    "investigation_steps": [
+      "Observed dmesg nf_conntrack: table full errors",
+      "Enabled NodeLocal DNSCache and raised nf_conntrack_max"
+    ],
+    "failed_fixes": [
+      "Scaling CoreDNS replicas alone did not stop node-level UDP packet drops"
+    ],
+    "successful_resolution": "Deployed NodeLocal DNSCache DaemonSet and tuned sysctl nf_conntrack_max.",
+    "engineer_feedback": "Check kernel conntrack metrics whenever 5s DNS timeouts appear.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-007"
+    ],
+    "pattern_tags": [
+      "dns_failure",
+      "network_connectivity",
+      "conntrack"
+    ],
+    "aliases": [
+      "coredns",
+      "networking",
+      "vpc",
+      "service mesh"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-017",
+    "title": "Kubernetes CoreDNS lookup timeouts due to conntrack table exhaustion",
+    "description": "Inter-service calls across EKS nodes experienced intermittent 5-second DNS timeouts and upstream ETIMEDOUT errors.",
+    "service": "DNS",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-11-25T04:15:00Z",
+    "resolved_at": "2026-11-25T05:00:00Z",
+    "error_messages": [
+      "ERROR: could not write to file pg_wal: No space left on device (ENOSPC)",
+      "ERROR: database switched to read-only file system"
+    ],
+    "log_evidence": "2026-11-25T04:15:02Z ERROR postgres: ENOSPC no space left on device pg_wal\n2026-11-25T04:15:10Z ERROR billing-api: read-only file system",
+    "deployment_changes": [
+      "Stale replication slot left orphaned after read-replica decommission"
+    ],
+    "root_cause": "Orphaned PostgreSQL replication slot prevented WAL cleanup until disk hit 100%.",
+    "investigation_steps": [
+      "Checked df -h and pg_replication_slots",
+      "Dropped inactive orphaned replication slot and expanded EBS volume"
+    ],
+    "failed_fixes": [
+      "Deleting application log files freed <500MB and disk re-filled in 4 minutes"
+    ],
+    "successful_resolution": "Dropped orphaned inactive replication slot and expanded storage volume with WAL alerting.",
+    "engineer_feedback": "Always drop replication slots when decommissioning replicas.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-003"
+    ],
+    "pattern_tags": [
+      "disk_full",
+      "enospc",
+      "wal_retention"
+    ],
+    "aliases": [
+      "billing-db",
+      "postgres",
+      "disk",
+      "volume"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-018",
+    "title": "Billing PostgreSQL disk full (ENOSPC) halting invoice writes",
+    "description": "Billing writes failed with No space left on device when unarchived WAL segments filled the root NVMe data volume.",
+    "service": "Storage",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2026-11-29T00:05:00Z",
+    "resolved_at": "2026-11-29T00:40:00Z",
+    "error_messages": [
+      "ERROR: TLS handshake failed: x509: certificate has expired",
+      "ERROR: SSL_ERROR_EXPIRED_CERT_ALERT"
+    ],
+    "log_evidence": "2026-11-29T00:05:02Z ERROR ingress: tls handshake x509 certificate has expired\n2026-11-29T00:05:09Z ERROR mobile-api: SSL certificate verify failed",
+    "deployment_changes": [
+      "Automated cert-manager issuer webhook failed renewal silently"
+    ],
+    "root_cause": "Expired intermediate TLS certificate chain served by edge ingress controller.",
+    "investigation_steps": [
+      "Verified certificate chain with openssl s_client",
+      "Fixed cert-manager ACME DNS01 IAM permission and forced certificate reissue"
+    ],
+    "failed_fixes": [
+      "Restarting ingress pods kept serving the same cached expired TLS secret"
+    ],
+    "successful_resolution": "Re-issued fullchain TLS certificate via cert-manager and refreshed ingress TLS secret.",
+    "engineer_feedback": "Alert on cert-manager Ready=False status immediately, not only expiry.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-008"
+    ],
+    "pattern_tags": [
+      "ssl_certificate",
+      "tls_handshake"
+    ],
+    "aliases": [
+      "edge proxy",
+      "tls",
+      "ssl",
+      "ingress"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-019",
+    "title": "Public API TLS handshake failure from expired intermediate certificate",
+    "description": "Mobile SDK and webhook integrations failed HTTPS handshakes with x509 certificate verification errors.",
+    "service": "API Gateway",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2026-12-02T13:00:00Z",
+    "resolved_at": "2026-12-02T13:40:00Z",
+    "error_messages": [
+      "WARN: Redis maxmemory reached; evicted keys spike",
+      "ERROR: Cache miss stampede hitting primary DB"
+    ],
+    "log_evidence": "2026-12-02T13:00:05Z WARN redis: maxmemory evicted 420k keys\n2026-12-02T13:00:14Z ERROR session-api: cache stampede DB fallback overload",
+    "deployment_changes": [
+      "Batch pre-warm script set identical 86400s TTL on all session keys"
+    ],
+    "root_cause": "Uniform TTL caused synchronized cache expiration (thundering herd / stampede) exhausting Redis and DB.",
+    "investigation_steps": [
+      "Observed cache miss rate jumping from 2% to 91% on the hour",
+      "Added +/-15% TTL jitter and request coalescing (singleflight) in session-api"
+    ],
+    "failed_fixes": [
+      "Flushing Redis made the stampede worse by dropping remaining warm keys"
+    ],
+    "successful_resolution": "Enabled request coalescing and randomized TTL jitter across cached keys.",
+    "engineer_feedback": "Never assign identical static TTLs during batch cache warming.",
+    "outcome": "fixed",
+    "related_incident_ids": [
+      "INC-002"
+    ],
+    "pattern_tags": [
+      "cache_failure",
+      "thundering_herd",
+      "redis"
+    ],
+    "aliases": [
+      "redis",
+      "session store",
+      "memcached"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-020",
+    "title": "Redis session cache stampede and maxmemory eviction storm",
+    "description": "Redis hit 100% memory utilization and evicted active user sessions after uniform 24h TTL expired simultaneously.",
+    "service": "Cache",
+    "data_origin": "synthetic_demo",
+    "verification_status": "seeded_demo",
+    "source_url": null
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2019-07-02T13:42:00Z",
+    "resolved_at": "2019-07-02T14:09:00Z",
+    "error_messages": [
+      "HTTP 502 Bad Gateway",
+      "CPU utilization 100% across edge proxy cores"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Deployed managed WAF ruleset update containing regex .*.*=.*"
+    ],
+    "root_cause": "A single misconfigured WAF regular expression triggered catastrophic PCRE backtracking, pegging CPU at 100% across primary and backup proxy servers.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Automatic failover to backup WAF instances also saturated CPU immediately on the same ruleset"
+    ],
+    "successful_resolution": "Globally rolled back the bad WAF ruleset deployment, added staged rule rollouts, and added automated regex backtracking detection.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "deployment_failure",
+      "cpu_saturation",
+      "bad_gateway",
+      "config_regression"
+    ],
+    "aliases": [
+      "cloudflare",
+      "waf",
+      "edge proxy",
+      "http 502"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-021",
+    "title": "[Cloudflare] Global 502 Bad Gateway outage from WAF regex backtracking",
+    "description": "On July 2, 2019, Cloudflare experienced a ~27 minute global outage returning HTTP 502 Bad Gateway across proxied domains and dropping ~82% of global traffic.",
+    "service": "API Gateway",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2020-08-30T10:04:00Z",
+    "resolved_at": "2020-08-30T14:50:00Z",
+    "error_messages": [
+      "HTTP 522 Origin Connection Time Out",
+      "BGP routing update storm"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "External ISP injected misconfigured BGP Flowspec rule"
+    ],
+    "root_cause": "A misconfigured BGP Flowspec rule in CenturyLink/Level 3 backbone caused router control-plane crashes and severed peering.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Automated edge systems routed around the degraded transit provider while CenturyLink engineers removed the faulty Flowspec rule.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "network_connectivity",
+      "bgp"
+    ],
+    "aliases": [
+      "bgp",
+      "networking",
+      "isp",
+      "transit"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-022",
+    "title": "[Cloudflare] Backbone BGP Flowspec routing instability (CenturyLink/Level 3)",
+    "description": "On August 30, 2020, global internet traffic and Cloudflare origin connectivity degraded with HTTP 522 timeouts due to a faulty BGP Flowspec announcement in an external Tier-1 ISP.",
+    "service": "DNS",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://blog.cloudflare.com/analysis-of-todays-centurylink-level-3-outage/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2022-06-21T06:27:00Z",
+    "resolved_at": "2022-06-21T07:42:00Z",
+    "error_messages": [
+      "Site-local BGP prefixes withdrawn",
+      "Remote SSH/management access lost to affected PoPs"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Network configuration rollout re-ordered BGP policy statement terms"
+    ],
+    "root_cause": "A REJECT-THE-REST rule was placed above ADV-SITE-LOCALS acceptance terms, withdrawing site-local prefixes and locking out remote recovery.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Remote automated rollback failed because management connectivity depended on the withdrawn prefixes"
+    ],
+    "successful_resolution": "Executed manual/out-of-band remediation to revert the BGP policy ordering and added structural policy validation + commit-confirm safeguards.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "network_connectivity",
+      "config_regression",
+      "bgp"
+    ],
+    "aliases": [
+      "bgp",
+      "networking",
+      "edge router"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-023",
+    "title": "[Cloudflare] Multi-Colo PoP BGP policy misconfiguration outage",
+    "description": "On June 21, 2022, 19 Multi-Colo PoP data centers handling ~50% of Cloudflare traffic went offline after a BGP routing policy update.",
+    "service": "DNS",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/"
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2023-11-02T11:20:00Z",
+    "resolved_at": "2023-11-04T04:30:00Z",
+    "error_messages": [
+      "Control plane CrashLoopBackOff",
+      "DR failover split-brain"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Power/datacenter failure triggered DR failover"
+    ],
+    "root_cause": "Hidden hard dependencies on localized data structures caused DR control-plane microservices and databases to fail over uncleanly.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Manually resynced stateful databases and steered traffic to isolated DR facilities; decoupled single-DC dependencies.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "failover",
+      "deployment_failure"
+    ],
+    "aliases": [
+      "control plane",
+      "analytics",
+      "failover"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-024",
+    "title": "[Cloudflare] Control plane and analytics 41-hour outage",
+    "description": "On November 2-4, 2023, Cloudflare dashboard, control plane APIs, and logging services were degraded for ~41 hours while edge data plane traffic kept serving.",
+    "service": "Deployment",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2018-10-21T22:52:00Z",
+    "resolved_at": "2018-10-22T23:03:00Z",
+    "error_messages": [
+      "MySQL replication divergence",
+      "Split-brain primary promotion"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Routine optical network hardware maintenance"
+    ],
+    "root_cause": "A 43-second partition caused Orchestrator to promote a West Coast MySQL replica while the East Coast primary still accepted writes, making failback impossible without manual reconciliation.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Immediate automated failback could not merge divergent transaction timelines"
+    ],
+    "successful_resolution": "Restored backups, reconciled divergent transactions manually, and changed Orchestrator quorum rules to prevent cross-region automated promotion.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "database",
+      "network_connectivity",
+      "split_brain"
+    ],
+    "aliases": [
+      "mysql",
+      "orchestrator",
+      "replication"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-025",
+    "title": "[GitHub] 24-hour MySQL split-brain after 43-second network partition",
+    "description": "On October 21-22, 2018, GitHub experienced over 24 hours of degraded webhooks, issues, and stale database state following a brief East-West network split.",
+    "service": "Database",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://github.blog/news-insights/company-news/oct21-post-incident-analysis/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2020-02-20T12:00:00Z",
+    "resolved_at": "2020-02-20T20:15:00Z",
+    "error_messages": [
+      "ProxySQL connection pool exhausted",
+      "Health check failures on mysql1 cluster"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Misrouted analytics/heavy query reached primary database cluster"
+    ],
+    "root_cause": "A resource-intensive query intended for read replicas was inadvertently routed to the primary cluster, collapsing ProxySQL pooling and starving application writes.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Killed/rerouted heavy query traffic to read replicas and adjusted ProxySQL routing and pool limits.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "connection_pool",
+      "db_latency",
+      "slow_query"
+    ],
+    "aliases": [
+      "mysql",
+      "proxysql",
+      "connection pool"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-026",
+    "title": "[GitHub] ProxySQL overload from misrouted heavy read query",
+    "description": "In February 2020, GitHub suffered multiple outages totaling >8 hours across Git, issues, and pull requests due to ProxySQL connection pool exhaustion.",
+    "service": "Database",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://github.blog/news-insights/company-news/github-availability-report-february-2020/"
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2022-03-23T15:10:00Z",
+    "resolved_at": "2022-03-23T17:45:00Z",
+    "error_messages": [
+      "Lock contention on mysql1",
+      "Health check timeout on newly promoted replica"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "High concurrency peak triggering automated failover"
+    ],
+    "root_cause": "Newly promoted replicas had cold InnoDB buffer pools and immediately choked under production read/write load, tripping health checks in a loop.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Automated rapid replica failovers worsened thrashing"
+    ],
+    "successful_resolution": "Pre-warmed replica buffer pools, shed non-essential traffic, and stabilized lock contention.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "db_latency",
+      "failover",
+      "cache_failure"
+    ],
+    "aliases": [
+      "mysql",
+      "database",
+      "buffer pool"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-027",
+    "title": "[GitHub] MySQL replica flapping from cold InnoDB buffer pools",
+    "description": "In March and November 2022, peak traffic lock contention triggered failover to replicas with cold InnoDB buffer pools, causing flapping availability drops.",
+    "service": "Database",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://github.blog/news-insights/company-news/github-availability-report-march-2022/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2023-09-05T16:10:00Z",
+    "resolved_at": "2023-09-05T16:45:00Z",
+    "error_messages": [
+      "File system write error",
+      "Hung I/O operations on primary database host"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [],
+    "root_cause": "Underlying OS disk storage became unreachable causing a gray/partial I/O freeze that automated HA tooling did not classify as a crashed node.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Engineers manually initiated failover to a healthy replica host.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "disk_full",
+      "storage",
+      "failover"
+    ],
+    "aliases": [
+      "database",
+      "disk",
+      "filesystem"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-028",
+    "title": "[GitHub] Partial file-system write freeze requiring manual DB failover",
+    "description": "On September 5, 2023, a primary database host hung on storage I/O operations while its OS process stayed alive, evading automated crash failover.",
+    "service": "Storage",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://github.blog/news-insights/company-news/github-availability-report-september-2023/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2023-05-09T14:00:00Z",
+    "resolved_at": "2023-05-09T15:30:00Z",
+    "error_messages": [
+      "Cluster failover triggered",
+      "Rollback script blocked by internal bug"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Configuration change for connection saturation protection"
+    ],
+    "root_cause": "Connection-limit configuration change interacted poorly with backing services and triggered a failover whose automated rollback path failed.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Standard automated rollback failed to apply"
+    ],
+    "successful_resolution": "Applied manual override to restore connection configuration and recover cluster health.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "config_regression",
+      "connection_pool",
+      "deployment_failure"
+    ],
+    "aliases": [
+      "config_regression",
+      "connection_pool"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-029",
+    "title": "[GitHub] Connection limit config change triggered rollback bug",
+    "description": "On May 9, 2023, an internal config tweak intended to prevent connection saturation caused a cluster failover, and an internal bug stalled rollback.",
+    "service": "Deployment",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://github.blog/news-insights/company-news/github-availability-report-may-2023/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2021-01-04T15:00:00Z",
+    "resolved_at": "2021-01-04T19:30:00Z",
+    "error_messages": [
+      "Packet loss across AWS Transit Gateway",
+      "Linux open file handles exhausted on provision-service",
+      "Load balancer panic routing mode"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [],
+    "root_cause": "AWS Transit Gateway lagged behind sudden post-holiday traffic spike, causing packet loss that triggered runaway 1,200-node autoscaling and file descriptor exhaustion.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Aggressive automated instance replacement worsened provisioning bottlenecks"
+    ],
+    "successful_resolution": "AWS rescaled Transit Gateways while Slack raised file descriptor limits, halted aggressive downscaling, and decoupled monitoring from TGW paths.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "network_connectivity",
+      "cpu_saturation",
+      "autoscaling"
+    ],
+    "aliases": [
+      "networking",
+      "transit gateway",
+      "autoscaling"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-030",
+    "title": "[Slack] January 4, 2021 cascading outage via AWS Transit Gateway bottleneck",
+    "description": "Slack experienced a global outage on the first workday of 2021 when post-holiday cold-cache traffic hit AWS Transit Gateway scaling lag and triggered autoscaling & open-file-handle exhaustion.",
+    "service": "API Gateway",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://slack.engineering/slacks-outage-on-january-4th-2021/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2017-01-31T23:00:00Z",
+    "resolved_at": "2017-02-01T18:00:00Z",
+    "error_messages": [
+      "Primary PostgreSQL data directory missing",
+      "pg_dump version mismatch (9.2 vs 9.6)"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Manual secondary resynchronization attempt under load"
+    ],
+    "root_cause": "Human operator error deleted primary DB directory instead of secondary; five backup mechanisms failed (pg_dump version mismatch, disabled snapshots, broken replication).",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Automated S3 pg_dump restore unavailable due to silent binary version mismatch"
+    ],
+    "successful_resolution": "Recovered from 6-hour-old LVM snapshot and overhauled backup restoration drills and terminal prompt safeguards.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "database",
+      "human_error",
+      "backup_failure"
+    ],
+    "aliases": [
+      "postgres",
+      "backups",
+      "replication"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-031",
+    "title": "[GitLab] January 31, 2017 primary database deletion and backup mismatch",
+    "description": "During mitigation of high DB load, an engineer mistakenly ran rm -rf on the primary PostgreSQL data directory while multiple backup pipelines were silently broken.",
+    "service": "Database",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2021-06-08T09:47:00Z",
+    "resolved_at": "2021-06-08T10:36:00Z",
+    "error_messages": [
+      "HTTP 503 Service Unavailable",
+      "Edge POP daemon crash across 85% of global nodes"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "May 12 software release + June 8 valid customer config push"
+    ],
+    "root_cause": "Valid customer CDN configuration met specific conditions activating a dormant bug introduced in a May 12 release, propagating crashes globally.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Disabled the triggering customer configuration globally, rolled out a software bug fix, and hardened global config propagation safeguards.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "http_503",
+      "deployment_failure",
+      "config_regression"
+    ],
+    "aliases": [
+      "cdn",
+      "edge proxy",
+      "http 503"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-032",
+    "title": "[Fastly] June 8, 2021 global CDN outage (HTTP 503) via latent software bug",
+    "description": "85% of Fastly's global CDN network returned HTTP 503 errors for 49 minutes after a routine valid customer configuration triggered a latent software bug.",
+    "service": "API Gateway",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://www.fastly.com/blog/summary-of-june-8-outage"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2025-10-19T07:00:00Z",
+    "resolved_at": "2025-10-19T14:00:00Z",
+    "error_messages": [
+      "Empty DNS record for dynamodb.us-east-1.amazonaws.com",
+      "NXDOMAIN / connection failure"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Automated DNS Enactor updates to Route 53"
+    ],
+    "root_cause": "Latent race condition between independent regional DNS Enactors wrote an empty DNS record that automation could not self-heal.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Manually restored the DynamoDB DNS record and eliminated the race condition in DNS Enactor automation.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "dns_failure",
+      "network_connectivity",
+      "automation_race"
+    ],
+    "aliases": [
+      "route53",
+      "dynamodb",
+      "aws"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-033",
+    "title": "[AWS] DynamoDB & Route 53 DNS automation race condition in US-EAST-1",
+    "description": "In October 2025, an empty DNS record for dynamodb.us-east-1.amazonaws.com caused cascading failures across EC2, Lambda, SQS, NLB, and IAM.",
+    "service": "DNS",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://aws.amazon.com/message/101925/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2020-11-25T10:15:00Z",
+    "resolved_at": "2020-11-25T23:00:00Z",
+    "error_messages": [
+      "OS thread limit exceeded",
+      "Failed to build shard-maps"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Added new front-end server capacity to Kinesis fleet"
+    ],
+    "root_cause": "Every front-end node maintained thread connections to every peer; adding servers pushed total thread count past OS kernel limits.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Normal server restarts kept re-exceeding OS thread limits against the larger fleet"
+    ],
+    "successful_resolution": "Reduced fleet size back below thread limit and raised OS/process limits while separating cellular shard-map architecture.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "memory_exhaustion",
+      "queue_backlog",
+      "scaling_bug"
+    ],
+    "aliases": [
+      "kinesis",
+      "event stream",
+      "messaging"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-034",
+    "title": "[AWS] Kinesis front-end OS thread limit exhaustion in US-EAST-1",
+    "description": "On November 25, 2020, adding routine capacity to the Kinesis front-end fleet caused OS thread limit exhaustion, cascading to CloudWatch, Cognito, and Lambda.",
+    "service": "Notification",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://aws.amazon.com/message/11201/"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2017-02-28T17:37:00Z",
+    "resolved_at": "2017-02-28T21:54:00Z",
+    "error_messages": [
+      "S3 GET/PUT/LIST unavailable",
+      "Slow full subsystem restart"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Manual operational command with incorrect parameter"
+    ],
+    "root_cause": "Incorrect input parameter to an operational tool removed critical S3 index and placement subsystems, requiring slow cold-start recovery.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Restarted index and placement subsystems cleanly and partitioned S3 metadata into smaller cells with safer tooling bounds.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "storage",
+      "human_error"
+    ],
+    "aliases": [
+      "s3",
+      "object store",
+      "metadata"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-035",
+    "title": "[AWS] S3 US-EAST-1 outage via debugging command removing index servers",
+    "description": "On February 28, 2017, an operational typo during S3 billing debugging removed a far larger set of S3 index/placement metadata servers than intended.",
+    "service": "Storage",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://aws.amazon.com/message/28217/"
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2023-03-06T00:00:00Z",
+    "resolved_at": "2023-03-06T01:00:00Z",
+    "error_messages": [
+      "p99 read latency spikes 40-125ms",
+      "JVM Stop-the-World GC pause timeouts"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [],
+    "root_cause": "Hot channel partitions combined with JVM garbage collection pauses and tombstone compaction storms overloaded QUORUM reads.",
+    "investigation_steps": [],
+    "failed_fixes": [
+      "Simply adding more Cassandra nodes did not prevent hot-partition QUORUM latency"
+    ],
+    "successful_resolution": "Migrated to ScyllaDB (C++, no JVM GC) with a Rust request-coalescing data proxy, cutting cluster from 177 to 72 nodes and p99 to 15ms.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "db_latency",
+      "memory_exhaustion",
+      "hot_partition"
+    ],
+    "aliases": [
+      "cassandra",
+      "scylladb",
+      "message store"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-036",
+    "title": "[Discord] Cassandra JVM GC pauses and hot-partition compaction timeouts",
+    "description": "Discord experienced chronic p99 latency spikes and node timeouts on a 177-node Cassandra cluster due to JVM stop-the-world GC pauses and hot partitions.",
+    "service": "Database",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://discord.com/blog/how-discord-stores-trillions-of-messages"
+  },
+  {
+    "severity": "critical",
+    "status": "resolved",
+    "occurred_at": "2023-03-08T08:00:00Z",
+    "resolved_at": "2023-03-09T12:00:00Z",
+    "error_messages": [
+      "Node NotReady across 50-60% of Kubernetes nodes",
+      "IP routing rules flushed on startup"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "Unsupervised global Linux/systemd package update"
+    ],
+    "root_cause": "A systemd networking update flushed custom pod/node IP routing rules on service restart, severing cluster connectivity simultaneously.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Restored node routing configurations, halted unsupervised global OS updates, and staged OS rollouts across failure domains.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "network_connectivity",
+      "deployment_failure",
+      "config_regression"
+    ],
+    "aliases": [
+      "kubernetes",
+      "systemd",
+      "networking"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-037",
+    "title": "[Datadog] March 8, 2023 Linux systemd IP-routing flush across 50-60% of K8s nodes",
+    "description": "An unsupervised OS/systemd update across production clusters caused systemd-networkd to flush unknown IP routing rules, isolating 50-60% of Kubernetes nodes.",
+    "service": "Deployment",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://www.datadoghq.com/blog/engineering/2023-03-08-incident-deep-dive-platform-level-impact/"
+  },
+  {
+    "severity": "high",
+    "status": "resolved",
+    "occurred_at": "2018-08-01T10:00:00Z",
+    "resolved_at": "2018-08-01T11:06:00Z",
+    "error_messages": [
+      "Search task crash / resource leak on unindexed query",
+      "1.21B queries degraded"
+    ],
+    "log_evidence": "",
+    "deployment_changes": [
+      "External traffic surge on previously unseen query term"
+    ],
+    "root_cause": "Latent software bug leaked memory/resources whenever queries failed to match corpus terms; massive traffic spike turned the minor leak into cascading exhaustion.",
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": "Directed traffic to a sacrificial cluster to shed load and patched the resource leak on missing-term errors.",
+    "engineer_feedback": null,
+    "outcome": "fixed",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "memory_exhaustion",
+      "cascading_failure"
+    ],
+    "aliases": [
+      "shakespeare search",
+      "google sre",
+      "search-api"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-038",
+    "title": "[Google SRE Workbook] Shakespeare Search Incident #465 cascading OOM/leak",
+    "description": "Canonical Google SRE Workbook postmortem: discovery of a new Shakespeare sonnet caused a massive query surge for unindexed terms, amplifying a latent task resource leak for 66 minutes.",
+    "service": "Search",
+    "data_origin": "real_public",
+    "verification_status": "verified_public_postmortem",
+    "source_url": "https://sre.google/workbook/postmortem-analysis/"
+  },
+  {
+    "severity": "medium",
+    "status": "active",
+    "occurred_at": "2026-01-15T10:00:00Z",
+    "resolved_at": null,
+    "error_messages": [
+      "[Wed Jan 29 00:36:30 2024] [authz_core:error] [pid 3631249] [client 128.199.182.55:48804] AH01630: client denied by server configuration: /var/www/rootly.com/server-status",
+      "[Wed Jan 29 02:43:10 2024] [authz_core:error] [pid 3632037] [client 64.23.218.208:60720] AH01630: client denied by server configuration: /var/www/rootly.com/server-status",
+      "[Tue Jan 28 01:30:41 2024] [ssl:error] [pid 3614263] [client 167.94.138.188:44188] AH02032: Hostname www.sylvainkalache.com provided via SNI and hostname 15.235.49.49 provided via HTTP have no compatible SSL setup",
+      "[Tue Jan 28 03:16:50 2024] [core:error] [pid 3614152] [client 42.52.32.221:20928] AH10244: invalid URI path (/cgi-bin/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/bin/sh)",
+      "[Tue Jan 28 03:16:57 2024] [core:error] [pid 3614151] [client 42.52.32.221:21624] AH10244: invalid URI path (/cgi-bin/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/bin/sh)",
+      "[Tue Jan 28 03:39:58 2024] [core:error] [pid 3614262] [client 78.153.140.224:60466] AH10244: invalid URI path (/../.env)"
+    ],
+    "log_evidence": "[Wed Jan 29 00:00:02 2024] [mpm_prefork:notice] [pid 2898323] AH00163: Apache/2.4.52 (Ubuntu) OpenSSL/3.0.2 configured -- resuming normal operations\n[Wed Jan 29 00:00:02 2024] [core:notice] [pid 2898323] AH00094: Command line: '/usr/sbin/apache2'\n[Wed Jan 29 00:36:30 2024] [authz_core:error] [pid 3631249] [client 128.199.182.55:48804] AH01630: client denied by server configuration: /var/www/rootly.com/server-status\n[Wed Jan 29 02:43:10 2024] [authz_core:error] [pid 3632037] [client 64.23.218.208:60720] AH01630: client denied by server configuration: /var/www/rootly.com/server-status\n[Tue Jan 28 00:00:00 2024] [mpm_prefork:notice] [pid 2898323] AH00163: Apache/2.4.52 (Ubuntu) OpenSSL/3.0.2 configured -- resuming normal operations\n[Tue Jan 28 00:00:00 2024] [core:notice] [pid 2898323] AH00094: Command line: '/usr/sbin/apache2'\n[Tue Jan 28 01:30:41 2024] [ssl:error] [pid 3614263] [client 167.94.138.188:44188] AH02032: Hostname www.sylvainkalache.com provided via SNI and hostname 15.235.49.49 provided via HTTP have no compatible SSL setup\n[Tue Jan 28 03:16:50 2024] [core:error] [pid 3614152] [client 42.52.32.221:20928] AH10244: invalid URI path (/cgi-bin/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/bin/sh)\n[Tue Jan 28 03:16:57 2024] [core:error] [pid 3614151] [client 42.52.32.221:21624] AH10244: invalid URI path (/cgi-bin/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/bin/sh)\n[Tue Jan 28 03:39:58 2024] [core:error] [pid 3614262] [client 78.153.140.224:60466] AH10244: invalid URI path (/../.env)\n[Tue Jan 28 09:21:19 2024] [core:error] [pid 3614202] [client 115.236.79.230:36324] AH10244: invalid URI path (/cgi-bin/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/.%2e/bin/sh)\n[Tue Jan 28 09:21:22 2024] [core:error] [pid 3618871] [client 115.236.79.230:51478] AH10244: invalid URI path (/cgi-bin/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/%%32%65%%32%65/bin/sh)\n[Tue Jan 28 10:14:24 2024] [authz_core:error] [pid 3623863] [client 162.158.49.6:54508] AH01630: client denied by server configuration: /var/www/rootly.com/wp-content/uploads/wpcf7_uploads/\n[Tue Jan 28 11:24:08 2024] [authz_core:error] [pid 3624704] [client 209.38.208.202:40752] AH01630: client denied by server configuration: /var/www/rootly.com/server-status\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 494\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 495\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 496\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 497\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 498\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 499\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 494\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 495\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 496\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 497\n[Tue Jan 28 11:29:15 2024] [php:warn] [pid 3623857] [client 150.136.69.140:58487] PHP Warning:  Undefined array key \"HTTP_USER_AGENT\" in /var/www/sylvainkalache.com/wp-content/themes/themify-base/themify/themify-functions.php on line 498",
+    "deployment_changes": [],
+    "root_cause": null,
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": null,
+    "engineer_feedback": null,
+    "outcome": "unknown",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "apache_logs",
+      "http_errors",
+      "log_only"
+    ],
+    "aliases": [
+      "apache",
+      "httpd",
+      "web proxy",
+      "edge http"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-039",
+    "title": "Apache HTTP Server error burst observed in production logs",
+    "description": "Real Apache HTTP server error log excerpt imported from Rootly AI Labs logs-dataset. Logs capture runtime errors and worker/client failures; root cause is not established from logs alone.",
+    "service": "Apache Web Server",
+    "data_origin": "real_public",
+    "verification_status": "log_only_unverified_cause",
+    "source_url": "https://github.com/Rootly-AI-Labs/logs-dataset/blob/main/apache/apache_error.log"
+  },
+  {
+    "severity": "medium",
+    "status": "active",
+    "occurred_at": "2026-01-15T10:00:00Z",
+    "resolved_at": null,
+    "error_messages": [
+      "Jan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Invalid user sammy from 35.246.248.48 port 47192",
+      "Jan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Disconnected from invalid user sammy 35.246.248.48 port 47192 [preauth]",
+      "Jan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Invalid user alex from 189.50.142.78 port 53091",
+      "Jan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Disconnected from invalid user alex 189.50.142.78 port 53091 [preauth]",
+      "Jan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Invalid user git from 105.226.1.200 port 59916",
+      "Jan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Disconnected from invalid user git 105.226.1.200 port 59916 [preauth]"
+    ],
+    "log_evidence": "Jan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Invalid user sammy from 35.246.248.48 port 47192\nJan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Received disconnect from 35.246.248.48 port 47192:11: Bye Bye [preauth]\nJan 26 00:00:05 d2-4-bhs5 sshd[3578055]: Disconnected from invalid user sammy 35.246.248.48 port 47192 [preauth]\nJan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Invalid user alex from 189.50.142.78 port 53091\nJan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Received disconnect from 189.50.142.78 port 53091:11: Bye Bye [preauth]\nJan 26 00:00:22 d2-4-bhs5 sshd[3578058]: Disconnected from invalid user alex 189.50.142.78 port 53091 [preauth]\nJan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Invalid user git from 105.226.1.200 port 59916\nJan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Received disconnect from 105.226.1.200 port 59916:11: Bye Bye [preauth]\nJan 26 00:00:55 d2-4-bhs5 sshd[3578061]: Disconnected from invalid user git 105.226.1.200 port 59916 [preauth]\nJan 26 00:00:57 d2-4-bhs5 sshd[3578063]: Invalid user git from 161.35.223.68 port 57118\nJan 26 00:00:57 d2-4-bhs5 sshd[3578063]: Received disconnect from 161.35.223.68 port 57118:11: Bye Bye [preauth]\nJan 26 00:00:57 d2-4-bhs5 sshd[3578063]: Disconnected from invalid user git 161.35.223.68 port 57118 [preauth]\nJan 26 00:01:13 d2-4-bhs5 sshd[3578073]: Invalid user test from 175.97.136.186 port 35304\nJan 26 00:01:13 d2-4-bhs5 sshd[3578073]: Received disconnect from 175.97.136.186 port 35304:11: Bye Bye [preauth]\nJan 26 00:01:13 d2-4-bhs5 sshd[3578073]: Disconnected from invalid user test 175.97.136.186 port 35304 [preauth]\nJan 26 00:01:19 d2-4-bhs5 sshd[3578075]: Invalid user dev from 35.246.248.48 port 45772\nJan 26 00:01:19 d2-4-bhs5 sshd[3578075]: Received disconnect from 35.246.248.48 port 45772:11: Bye Bye [preauth]\nJan 26 00:01:19 d2-4-bhs5 sshd[3578075]: Disconnected from invalid user dev 35.246.248.48 port 45772 [preauth]\nJan 26 00:02:03 d2-4-bhs5 sshd[3578077]: Invalid user hysteria from 161.35.223.68 port 53724\nJan 26 00:02:03 d2-4-bhs5 sshd[3578077]: Received disconnect from 161.35.223.68 port 53724:11: Bye Bye [preauth]\nJan 26 00:02:03 d2-4-bhs5 sshd[3578077]: Disconnected from invalid user hysteria 161.35.223.68 port 53724 [preauth]\nJan 26 00:02:33 d2-4-bhs5 sshd[3578082]: Invalid user deploy from 35.246.248.48 port 44350\nJan 26 00:02:33 d2-4-bhs5 sshd[3578082]: Received disconnect from 35.246.248.48 port 44350:11: Bye Bye [preauth]\nJan 26 00:02:33 d2-4-bhs5 sshd[3578082]: Disconnected from invalid user deploy 35.246.248.48 port 44350 [preauth]\nJan 26 00:02:38 d2-4-bhs5 sshd[3578084]: Invalid user deploy from 105.226.1.200 port 35132",
+    "deployment_changes": [],
+    "root_cause": null,
+    "investigation_steps": [],
+    "failed_fixes": [],
+    "successful_resolution": null,
+    "engineer_feedback": null,
+    "outcome": "unknown",
+    "related_incident_ids": [],
+    "pattern_tags": [
+      "openssh_logs",
+      "auth_failures",
+      "log_only"
+    ],
+    "aliases": [
+      "sshd",
+      "ssh",
+      "bastion",
+      "authentication"
+    ],
+    "match_status": "pending",
+    "no_prior_match": false,
+    "incident_code": "INC-040",
+    "title": "OpenSSH authentication failures and invalid-user brute probes",
+    "description": "Real OpenSSH daemon authentication and connection error log excerpt imported from Rootly AI Labs logs-dataset. Root cause requires host/network investigation and is not inferred solely from log lines.",
+    "service": "OpenSSH Bastion",
+    "data_origin": "real_public",
+    "verification_status": "log_only_unverified_cause",
+    "source_url": "https://github.com/Rootly-AI-Labs/logs-dataset/blob/main/openssh/openssh.log"
+  }
+]

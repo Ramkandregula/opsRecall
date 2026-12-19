@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: opsrecall-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: opsrecall-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: HINDSIGHT_BASE_URL
+        sync: false
+      - key: HINDSIGHT_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: openai
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gpt-4o-mini
+      - key: BAND_REST_URL
+        value: https://app.band.ai
+      - key: BAND_WS_URL
+        value: wss://app.band.ai/api/v1/socket/websocket
+      - key: BAND_USER_API_KEY
+        sync: false
+    healthCheckPath: /health
+
+  - type: web
+    name: opsrecall-frontend
+    runtime: static
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+
+databases:
+  - name: opsrecall-db
+    plan: starter
+    databaseName: opsrecall
+    user: opsrecall

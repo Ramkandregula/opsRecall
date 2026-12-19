@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .circuit-grid-bg {
+    background-color: #070b14;
+    background-image:
+      linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+      radial-gradient(circle at 20% 20%, rgba(139, 92, 246, 0.14), transparent 45%),
+      radial-gradient(circle at 80% 70%, rgba(16, 185, 129, 0.09), transparent 45%);
+    background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+  }
+
+  .glass-card {
+    background: linear-gradient(180deg, rgba(17, 25, 44, 0.86) 0%, rgba(11, 17, 32, 0.88) 100%);
+    backdrop-filter: blur(16px);
+  }
+}
+
+@keyframes flowPulse {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-line {
+  stroke-dasharray: 8 6;
+  animation: flowPulse 1.4s linear infinite;
+}

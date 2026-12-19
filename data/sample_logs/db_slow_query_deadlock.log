@@ -1,0 +1,4 @@
+2026-12-16T13:18:02Z WARN  orders-db: Statement execution time 14200ms exceeds slow_query_threshold
+2026-12-16T13:18:10Z ERROR orders-db: Deadlock detected while waiting for ShareLock on relation orders_ledger
+2026-12-16T13:18:15Z ERROR orders-api: Database lock wait timeout exceeded; transaction rolled back
+2026-12-16T13:18:20Z ERROR orders-api: HTTP 504 Gateway Timeout on /v2/orders/history

@@ -1,0 +1,4 @@
+2026-12-16T14:22:00Z INFO  deploy-controller: Rolling out checkout-service v3.8.0
+2026-12-16T14:22:18Z ERROR kubelet: Pod checkout-service-7d9c4b CrashLoopBackOff (exit code 1)
+2026-12-16T14:22:20Z ERROR checkout-service: ModuleNotFoundError: No module named 'stripe_webhook_validator' (incompatible dependency version)
+2026-12-16T14:22:31Z ERROR api-gateway: HTTP 502 Bad Gateway upstream checkout-service unavailable

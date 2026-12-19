@@ -1,0 +1,3 @@
+2026-12-16T15:05:00Z WARN  notification-worker: Kafka consumer lag reached 184,200 messages on topic notifications.email
+2026-12-16T15:05:14Z ERROR notification-worker: Queue depth critical - worker pool starved at 4/4 threads
+2026-12-16T15:05:29Z ERROR notification-api: Delivery delay > 900s; Dead Letter Queue (DLQ) spill triggered
